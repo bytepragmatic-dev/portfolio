@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hive Journey prototype</title>
+<meta name="claude:search" content="A playable prototype of Hive Journey, a honeycomb puzzle game with two modes. In Seek, players place bees from a tray so every number equals the total of the bees touching it; in Pour, they flip wax flaps so coloured honey streams fall into matching jars. An endless level map mixes both modes with boss levels, Free Play, weekly royal chambers and a shared leaderboard. Similar to Minesweeper, Flow Free and Candy Crush.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff8e6,#17140e);--ink:light-dark(#1d1a14,#f6efdc);--mute:light-dark(#6b604a,#b9ad92);--honey:#ffc22e;--honeyd:light-dark(#e0a000,#ffcf57);--wax:light-dark(#ffffff,#26221a);--honeyc:light-dark(#fff1c2,#4a3a12);--waxe:light-dark(#f3e7c6,#332c20);--line:light-dark(#d9c48f,#4c4130);--ok:light-dark(#2f9e44,#69db7c);--okb:light-dark(#d3f9d8,#1f3a25);--bad:light-dark(#e8463a,#ff8a80);--badb:light-dark(#ffe0dc,#4a1f1b);--acc:light-dark(#1d1a14,#ffc22e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.f{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.05;margin:0}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:12px;border:2px solid var(--ink);background:var(--wax);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--honeyd);outline-offset:2px}
+button.pri{background:var(--ink);color:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#top{background:var(--honey);color:#1d1a14;padding:18px 16px 22px}
+#top .in{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+#top h1{font-size:clamp(32px,7vw,48px)}
+#top p{margin:4px 0 0;font-weight:600}
+#top button{border-color:#1d1a14;background:#1d1a14;color:#ffc22e}
+#top .sp{flex:1}
+.tot{font-family:Fredoka;font-size:20px;font-weight:600;display:flex;align-items:center;gap:6px}
+main{max-width:760px;margin:0 auto;padding:16px}
+.note{font-size:13px;color:var(--mute);margin:0 0 12px}
+section.card{background:var(--wax);border:2px solid var(--line);border-radius:16px;padding:16px;margin:0 0 18px}
+section.card h2{font-size:26px;margin-bottom:8px}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.mode{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 14px;min-height:88px;text-align:left}
+.mode b{font-family:Fredoka;font-size:20px}.mode span{font-size:13px;font-weight:600;color:var(--mute)}
+.mode.seek{border-color:#c98a00}.mode.pour{border-color:#d4537e}
+#map .world{font-family:Fredoka;font-size:20px;font-weight:600;margin:22px 0 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#map .world small{font-family:Nunito;font-size:13px;color:var(--mute);font-weight:600}
+#map .row{display:flex;flex-wrap:wrap;gap:10px}
+.node{width:62px;height:66px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;border:2px solid var(--line);background:var(--wax);gap:1px}
+.node b{font-family:Fredoka;font-size:20px;font-weight:600;line-height:1}
+.node em{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.5px}
+.node i{font-style:normal;font-family:Fredoka;font-size:11px;color:var(--honeyd)}
+.node.seek em{color:#b07800}.node.pour em{color:#d4537e}.node.boss{border-color:var(--ink);border-style:dashed}.node.boss em{color:var(--ink)}
+.node.cur{background:var(--honey);color:#1d1a14;border-color:#1d1a14;border-style:solid}.node.cur em{color:#1d1a14}
+.node.lock{opacity:.45;cursor:default}
+.chw{background:#2a1f3d!important;color:#f6efdc;border-color:#2a1f3d!important}
+.chw h2{color:#ffc22e}.chw .note{color:#cfc3e6}
+.chrow{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
+.cham{flex:none;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:8px 14px;min-height:64px;background:#3d2e57;color:#f6efdc;border-color:#ffc22e}
+.cham span{font-size:13px;font-weight:600;color:#ffc22e}.cham.done{opacity:.6}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{min-height:40px;padding:0 12px;font-size:14px}.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.you{font-weight:700;margin:0 0 10px}
+.prog{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:12px}
+.prog div{background:var(--waxe);border-radius:10px;padding:8px 12px;position:relative;overflow:hidden;display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.prog span,.prog b{position:relative}.prog i{position:absolute;left:0;top:0;bottom:0;background:var(--honey);opacity:.45}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;color:var(--mute);font-size:13px;padding:4px 6px}
+td{padding:8px 6px;border-top:1px solid var(--line)}
+td:first-child,th:first-child{width:36px}td:last-child,th:last-child{text-align:right;font-weight:700}
+tr.me td{background:var(--waxe)}
+.bd{font-size:11px;font-weight:700;padding:2px 7px;border-radius:99px;background:var(--waxe);border:1px solid var(--line);white-space:nowrap}
+.bd.g{background:var(--honey);color:#1d1a14;border-color:#1d1a14}.bd.j{background:var(--okb);color:var(--ok);border-color:var(--ok)}.bd.r{background:#2a1f3d;color:#ffc22e;border-color:#2a1f3d}
+details{margin-top:12px}summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center}
+details ul{margin:4px 0 0;padding-left:20px}details li{margin:6px 0}
+#mapmsg{display:none;background:var(--badb);color:var(--bad);border-radius:12px;padding:10px 14px;font-weight:700}
+</style>
+<header id="top"><div class="in">
+<svg width="56" height="56" viewBox="-30 -30 60 60" aria-hidden="true" id="logo"></svg>
+<div><h1>Hive Journey</h1><p>Scout the comb. Pour the honey.</p></div>
+<span class="sp"></span>
+<span class="tot" id="tot"></span>
+<button id="play">Play</button>
+</div></header>
+<main>
+<section id="home">
+<p id="mapmsg" role="status"></p>
+<section id="map" style="margin-bottom:18px"><h2 style="font-size:26px;margin:0">Journey</h2><p class="note" style="margin-top:6px">Prototype. Levels are generated from their number, so the map never ends. Progress is saved in this browser; weekly scores go to the shared board.</p><div id="worlds"></div></section>
+<section class="card"><h2>Free Play</h2><p class="note">Each mode on its own, endless. Honey goes into the same jar.</p><div class="modes" id="free"></div></section>
+<section class="card chw"><h2>Royal chambers</h2><div id="ch"></div></section>
+<section class="card"><h2>This week's hive</h2>
+<div class="tabs" id="lbtabs"><button data-b="all" aria-pressed="true">Hive Master</button><button data-b="seek" aria-pressed="false">Seek</button><button data-b="pour" aria-pressed="false">Pour</button></div>
+<div id="lb"><p class="note">Loading the leaderboard…</p></div>
+<details><summary>How it works</summary><ul>
+<li><b>Seek:</b> place the bees from the tray so every number equals the total of the bees touching it. A bee in the wrong cell stings: you lose a heart. Each correct bee in a row earns one more honey than the last.</li>
+<li><b>Pour:</b> flip the wax flaps so each jar gets its number of streams of its colour. Colours must not meet, and honey must not land where there is no jar. A failed pour costs a heart. Each stream earns 2 honey per row.</li>
+<li><b>Finish bonus:</b> ×2 with 3 hearts, ×1.5 with 2, ×1 with 1. Hints and the helper bee cut honey.</li>
+<li><b>Journey:</b> levels 1–9 are Seek, then the modes alternate in threes. Every 15th level is a boss: Seek, then Pour, on one set of hearts.</li>
+<li><b>Honey jar:</b> your best honey on every level adds up and opens new worlds. Free Play honey counts too.</li>
+<li><b>Royal chambers:</b> optional, very hard, new every Monday. One opens every 10 Journey levels; odd ones are Seek, even ones Pour. 1 heart, no hints. Royal jelly counts on the leaderboard only.</li>
+<li><b>Hive Master board:</b> all honey this week plus jelly. Qualify with 100 honey and 5 levels this week, at least one in each mode. Mode boards need 3 levels in that mode.</li>
+<li><b>Rewards:</b> last week's Hive Master top 3 get one royal jelly hint a day. Top 10 badge on any board; Royal badge for 3 chambers in a week.</li>
+</ul></details>
+</section>
+
+</section>
+<style>
+#game{display:none}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.bar h2{font-size:26px}.bar .lv{color:var(--mute);font-weight:600;font-size:14px}
+.hearts{color:var(--bad);font-size:22px;letter-spacing:2px}
+#hud{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}#hud span{background:var(--wax);border:2px solid var(--line);border-radius:99px;padding:3px 12px;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+#hud .hot{background:var(--honey);color:#1d1a14;border-color:#1d1a14}
+#msg{background:var(--waxe);border-radius:12px;padding:10px 14px;font-weight:600;min-height:46px}
+#board{width:100%;max-height:62vh;display:block;margin:10px 0;touch-action:manipulation}
+#board .slot,#board .flap{cursor:pointer}
+#tray{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:4px 0 12px}
+.tok{display:flex;align-items:center;gap:6px;padding:4px 12px 4px 6px;border:2px solid var(--line);background:var(--wax)}
+.tok.sel{border-color:var(--ink);background:var(--honey);color:#1d1a14}.tok .n{font-family:Fredoka;font-size:18px}
+.ctl{display:flex;gap:8px;flex-wrap:wrap}
+button.pri{background:var(--ink);color:var(--bg)}
+#game.royal #hud span,#game.royal #msg{background:#2a1f3d;color:#f6efdc;border-color:#2a1f3d}
+#win{display:none;margin-top:14px;background:var(--ink);color:var(--bg);border-radius:16px;padding:18px}
+#win h2{font-size:32px}#win .big{display:flex;align-items:center;gap:8px;font-family:Fredoka;font-size:28px;color:var(--honey)}#win .calc{display:block;font-size:14px;opacity:.8;margin-top:4px}
+#win button{background:var(--honey);color:#1d1a14;border-color:var(--honey)}
+.shake{animation:sh .4s 2}@keyframes sh{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+</style>
+<section id="game">
+<div class="bar"><button id="back" aria-label="Back to the hive">Hive</button><div><h2 id="gt">Level 1</h2><div class="lv" id="gw"></div></div><span style="flex:1"></span><span id="gs"></span></div>
+<div id="hud"></div>
+<div id="msg" role="status"></div>
+<svg id="board" role="img" aria-label="Honeycomb board"></svg>
+<div id="tray" aria-label="Bee tray"></div>
+<div class="ctl" id="ctl"><button id="pour" class="pri">Pour</button><button id="hint">Hint</button><button id="reset">Restart</button></div>
+<div id="win"><h2>Hive balanced</h2><div id="ws"></div><p id="wt" style="margin:6px 0 14px"></p><button id="next">Next level</button></div>
+</section>
+</main>
+<script>
+const HS=(()=>{
+const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function cellsOf(R){const c=[];for(let r=-R;r<=R;r++)for(let q=-R;q<=R;q++)if(Math.abs(q+r)<=R)c.push([q,r]);return c}
+function params(L){
+  const radius=L<=6?1:L<=30?2:3;
+  const values=L<=8?[1]:L<=24?[1,2]:[1,2,3];
+  let bees,decoys,blank;
+  if(radius===1){bees=L<=3?2:3;decoys=L<=2?1:2;blank=0}
+  else if(radius===2){const t=(L-7)/23;bees=3+Math.floor(t*4);decoys=2+Math.floor(t*4);blank=0.15+t*0.35}
+  else{const t=Math.min(1,(L-31)/120);bees=6+Math.floor(t*6);decoys=5+Math.floor(t*5);blank=0.35+t*0.25}
+  const pos=(L-1)%15;
+  if(L>6){if(pos<=2){bees=Math.max(2,bees-1);blank=Math.max(0,blank-0.12)}else if(pos===14){bees+=1;blank=Math.min(0.75,blank+0.12)}}
+  return{radius,values,bees,decoys,blank,queen:L>=50,salt:0};
+}
+function chamber(n){
+  const t=Math.min(1,(n-1)/12);
+  return{radius:3,values:[1,2,3],bees:9+Math.floor(t*6),decoys:7+Math.floor(t*5),blank:0.62+t*0.18,queen:n>=3,salt:900001+n*7};
+}
+function build(cells,types,vals){
+  const idx=new Map(cells.map((c,i)=>[c[0]+','+c[1],i]));
+  const nb=cells.map(([q,r])=>DIRS.map(([a,b])=>idx.get((q+a)+','+(r+b))).filter(x=>x!==undefined));
+  return{cells,nb,types,vals};
+}
+function targets(P){return P.cells.map((_,i)=>P.nb[i].reduce((s,n)=>s+(P.vals[n]||0),0))}
+function countSolutions(P,tray,limit=2){
+  const slots=[];P.types.forEach((t,i)=>{if(t==='s')slots.push(i)});
+  const tgt=targets(P);
+  const clues=[];P.types.forEach((t,i)=>{if(t==='c')clues.push(i)});
+  const slotClues=new Map(slots.map(s=>[s,[]]));
+  const csum={},cun={};
+  for(const c of clues){csum[c]=0;cun[c]=0;for(const n of P.nb[c])if(P.types[n]==='s'){slotClues.get(n).push(c);cun[c]++}}
+  for(const c of clues)if(cun[c]===0&&tgt[c]!==0)return 0;
+  const order=[];const seen=new Set();
+  for(const s0 of slots){if(seen.has(s0))continue;const qd=[s0];seen.add(s0);while(qd.length){const x=qd.shift();order.push(x);for(const n of P.nb[x])if(P.types[n]==='s'&&!seen.has(n)){seen.add(n);qd.push(n)}for(const c of P.nb[x])if(P.types[c]==='c')for(const n of P.nb[c])if(P.types[n]==='s'&&!seen.has(n)){seen.add(n);qd.push(n)}}}
+  const cnt={};for(const v of tray)cnt[v]=(cnt[v]||0)+1;
+  const keys=Object.keys(cnt).map(Number).sort((a,b)=>a-b);
+  let left=tray.length,found=0,nodes=0;const assign={};
+  function maxLeft(){for(let i=keys.length-1;i>=0;i--)if(cnt[keys[i]]>0)return keys[i];return 0}
+  function ok(s){for(const c of slotClues.get(s)){const rem=tgt[c]-csum[c];if(rem<0)return false;if(cun[c]===0&&rem!==0)return false;if(rem>cun[c]*maxLeft())return false}return true}
+  function dfs(i){
+    if(found>=limit||nodes>2e6)return;nodes++;
+    if(left>order.length-i)return;
+    if(i===order.length){if(left===0){found++;if(found===1)P.solution={...assign}}return}
+    const s=order[i];
+    const opts=[0,...keys];
+    for(const v of opts){
+      if(v&&cnt[v]===0)continue;
+      if(v){cnt[v]--;left--;assign[s]=v}
+      for(const c of slotClues.get(s)){csum[c]+=v;cun[c]--}
+      if(ok(s))dfs(i+1);
+      for(const c of slotClues.get(s)){csum[c]-=v;cun[c]++}
+      if(v){cnt[v]++;left++;delete assign[s]}
+      if(found>=limit)return;
+    }
+  }
+  dfs(0);
+  return nodes>2e6?limit:found;
+}
+function shuffle(a,R){for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function generate(L,opt,wk){
+  const p=opt||params(L);const salt=(p.salt||0)+(wk||0)*131;
+  for(let attempt=0;attempt<40;attempt++){
+    const R=rng(L*7919+attempt*104729+13+salt);
+    const cells=cellsOf(p.radius);const n=cells.length;
+    const ids=shuffle([...Array(n).keys()],R);
+    const beeIds=ids.slice(0,p.bees),decoyIds=ids.slice(p.bees,p.bees+p.decoys);
+    const types=Array(n).fill('c'),vals=Array(n).fill(0);
+    beeIds.forEach(i=>{types[i]='s';vals[i]=p.values[Math.floor(R()*p.values.length)]});
+    if(p.queen&&R()<0.35)vals[beeIds[0]]=5;
+    decoyIds.forEach(i=>types[i]='s');
+    const P=build(cells,types,vals);
+    const tray=beeIds.map(i=>vals[i]).sort((a,b)=>a-b);
+    let ok=countSolutions(P,tray)===1;
+    const dl=[...decoyIds];
+    while(!ok&&dl.length){const d=dl.pop();types[d]='c';ok=countSolutions(P,tray)===1}
+    if(!ok)continue;
+    const clues=shuffle(types.map((t,i)=>t==='c'?i:-1).filter(i=>i>=0),R);
+    const want=Math.floor(clues.length*p.blank);let blanked=0;
+    for(const c of clues){if(blanked>=want)break;types[c]='b';if(countSolutions(P,tray)===1)blanked++;else types[c]='c'}
+    countSolutions(P,tray,1);
+    const sol={};for(const k in P.solution)sol[k]=P.solution[k];
+    return{level:L,radius:p.radius,cells,nb:P.nb,types:[...types],targets:targets(P),tray,solution:sol,queen:tray.includes(5)};
+  }
+  return null;
+}
+return{generate,params,chamber,countSolutions,build};
+})();
+if(typeof module!=='undefined')module.exports=HS;
+
+const PE=(()=>{
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function params(p){
+  const rows=p<=3?3:p<=10?4:p<=25?5:p<=50?6:7;
+  const top=3+(p>25?1:0)+(p>50?1:0);
+  const colors=p<=1?1:p<=25?2:p<=70?3:4;
+  const pots=Math.min(top,p<=1?2:p<=25?3:p<=50?4:5);
+  const walls=p>10?Math.min(1+Math.floor((p-11)/8),5):0;
+  const locks=p>25?Math.min(1+Math.floor((p-26)/10),4):0;
+  const merge=p>=4;return{rows,top,colors:Math.min(colors,merge?pots-1:pots),pots,walls,locks,merge,salt:0};
+}
+function chamber(n){return{rows:7,top:5,colors:4,pots:5,walls:5,locks:4,merge:true,salt:700001+n*13}}
+const W=(P,r)=>P.top+r;
+function simulate(P,fl){
+  const cell=[],paths=[];let spoil=null;
+  for(let r=0;r<P.rows;r++)cell.push(Array(W(P,r)).fill(null));
+  P.potPos.forEach((p,k)=>{const c=P.potCol[k];let i=p;const path=[];
+    for(let r=0;r<P.rows;r++){path.push([r,i]);if(P.wall[r][i]){spoil=spoil||{r,i,wall:true}}
+      const ex=cell[r][i];if(ex&&ex!==c&&!spoil)spoil={r,i};cell[r][i]=ex||c;i+=fl[r][i]}
+    path.push([P.rows,i]);paths.push({c,path,land:i})});
+  const got={};paths.forEach(p=>{(got[p.land]=got[p.land]||[]).push(p.c)});
+  return{paths,spoil,got};
+}
+function check(P,fl){const s=simulate(P,fl);if(s.spoil)return{ok:false,why:s.spoil.wall?'wall':'spoil',sim:s};
+  for(const k in s.got){const J=P.jars[k];if(!J)return{ok:false,why:'spill',sim:s};if(s.got[k].some(c=>c!==J.c))return{ok:false,why:'colour',sim:s}}
+  for(const k in P.jars){if((s.got[k]||[]).length!==P.jars[k].n)return{ok:false,why:'count',sim:s}}
+  return{ok:true,sim:s}}
+function allowed(P,r,i){const out=[];for(const d of[0,1]){if(r+1<P.rows&&P.wall[r+1][i+d])continue;out.push(d)}return out}
+function generate(p,opt,wk){let b=opt||params(p);for(let t=0;t<8;t++){const r=gen1(p,b,wk);if(r)return r;b={...b,walls:Math.max(0,b.walls-1),colors:t%2?Math.max(1,b.colors-1):b.colors}}return null}
+function gen1(p,base,wk){const salt=(base.salt||0)+(wk||0)*131;
+  for(let a=0;a<1500;a++){
+    const R=rng(p*9973+a*7919+31+salt);
+    const P={...base,level:p};
+    P.wall=[];for(let r=0;r<P.rows;r++)P.wall.push(Array(W(P,r)).fill(false));
+    let wl=0,guard=0;while(wl<P.walls&&guard++<100){const r=1+Math.floor(R()*(P.rows-1)),i=Math.floor(R()*W(P,r));if(!P.wall[r][i]){P.wall[r][i]=true;wl++}}
+    const slots=[...Array(P.top).keys()];for(let k=slots.length-1;k>0;k--){const j=Math.floor(R()*(k+1));[slots[k],slots[j]]=[slots[j],slots[k]]}
+    P.potPos=slots.slice(0,P.pots).sort((x,y)=>x-y);
+    const cols=[];for(let k=0;k<P.pots;k++)cols.push(k<P.colors?k:Math.floor(R()*P.colors));
+    for(let k=cols.length-1;k>0;k--){const j=Math.floor(R()*(k+1));[cols[k],cols[j]]=[cols[j],cols[k]]}
+    P.potCol=cols;
+    let bad=false;const sol=[];for(let r=0;r<P.rows;r++){sol.push([]);for(let i=0;i<W(P,r);i++){const al=P.wall[r][i]?[0]:allowed(P,r,i);if(!al.length){bad=true;break}sol[r].push(al[Math.floor(R()*al.length)])}if(bad)break}
+    if(bad)continue;
+    const s=simulate(P,sol);if(s.spoil)continue;
+    let mixed=false;for(const k in s.got)if(new Set(s.got[k]).size>1)mixed=true;if(mixed)continue;
+    const jars={};for(const k in s.got)jars[k]={c:s.got[k][0],n:s.got[k].length};
+    if(P.merge&&!Object.values(jars).some(j=>j.n>1))continue;
+    P.jars=jars;P.solution=sol;
+    const used=[];s.paths.forEach(pp=>pp.path.slice(0,-1).forEach(([r,i])=>used.push(r+','+i)));
+    const uniqUsed=[...new Set(used)];
+    P.locked={};for(let k=0;k<P.locks&&uniqUsed.length;k++){const j=Math.floor(R()*uniqUsed.length);P.locked[uniqUsed.splice(j,1)[0]]=true}
+    const start=[];for(let r=0;r<P.rows;r++){start.push([]);for(let i=0;i<W(P,r);i++){if(P.locked[r+','+i]||P.wall[r][i]){start[r].push(sol[r][i]);continue}const al=allowed(P,r,i);start[r].push(al.length===1?al[0]:Math.floor(R()*2))}}
+    if(check(P,start).ok)continue;
+    P.start=start;P.width=W;return P;
+  }
+  return null;
+}
+return{generate,params,chamber,check,simulate,allowed,W};
+})();
+if(typeof module!=='undefined')module.exports=PE;
+
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const WN=['Meadow','Clover','Orchard','Lavender','Sunflower','Heather','Wildflower','Blossom'];
+const RN=['','II','III','IV','V','VI','VII','VIII','IX','X'];
+const world=L=>{const w=Math.floor((L-1)/15);return WN[w%8]+(w>=8?' '+(RN[Math.floor(w/8)]||Math.floor(w/8)+1):'')};
+const MULT={3:2,2:1.5,1:1},MIN_H=100,MIN_L=5,MIN_MODE=3;
+const PCOL=['#EF9F27','#D4537E','#378ADD','#639922'],PNAME=['yellow','pink','blue','green'];
+const modeOf=L=>L<=9?'seek':L%15===0?'boss':(Math.floor((L-10)/3)%2===0?'pour':'seek');
+const idxCache={};
+function idx(L){if(idxCache[L])return idxCache[L];let s=0,p=0;for(let l=1;l<=L;l++){const m=modeOf(l);if(m==='seek')s++;else if(m==='pour')p++}return idxCache[L]={s:Math.max(1,s),p:Math.max(1,p)}}
+const seekMax=n=>{const b=HS.params(n).bees;return b*(b+1)};
+const pourMax=n=>{const p=PE.params(n);return 2*p.pots*p.rows*2};
+const levelMax=L=>{const m=modeOf(L),i=idx(L);return m==='seek'?seekMax(i.s):m==='pour'?pourMax(i.p):Math.round((seekMax(i.s+2)+pourMax(i.p+2))*1.5)};
+const gc={};const gateFor=L=>{const w=Math.floor((L-1)/15);if(!w)return 0;if(gc[w]!==undefined)return gc[w];let t=0;for(let i=1;i<=w*15;i++)t+=levelMax(i);return gc[w]=Math.round(t*0.45/10)*10};
+const jellyFor=n=>100+25*(n-1);
+function weekKey(d){d=new Date(d.getFullYear(),d.getMonth(),d.getDate());const day=(d.getDay()+6)%7;d.setDate(d.getDate()-day+3);const y=d.getFullYear();const f=new Date(y,0,4);const n=1+Math.round(((d-f)/864e5-3+((f.getDay()+6)%7))/7);return y+'-W'+String(n).padStart(2,'0')}
+const WK=weekKey(new Date()),PWK=weekKey(new Date(Date.now()-7*864e5)),WKN=+WK.slice(0,4)*60+ +WK.slice(6);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const DAYN=(()=>{const d=new Date();return Math.floor(new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()/864e5)})();
+const KEY='hivejourney.proto.v1';
+let save={jmax:1,fs:1,fp:1,best:{},wk:WK,seek:0,pour:0,jS:0,jP:0,lS:[],lP:[],ch:[],prevWk:'',prevScore:0,jelly:'',fails:{}};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.jmax)save={...save,...s}}catch(e){}
+function rollWeek(){if(save.wk!==WK){save.prevWk=save.wk;save.prevScore=save.seek+save.pour+save.jS+save.jP;Object.assign(save,{wk:WK,seek:0,pour:0,jS:0,jP:0,lS:[],lP:[],ch:[]})}}
+rollWeek();
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
+const jar=()=>Object.values(save.best).reduce((a,b)=>a+b,0);
+const unlocked=L=>L<=save.jmax&&jar()>=gateFor(L);
+const chambersOpen=()=>Math.floor((save.jmax-1)/10);
+const s3=Math.sqrt(3),SZ=40;
+function bee(x,y,v,sc){sc=sc||1;const q=v===5;
+return '<g transform="translate('+x.toFixed(1)+','+y.toFixed(1)+') scale('+sc+')" style="pointer-events:none">'+
+'<ellipse cx="-9" cy="-12" rx="9" ry="6" fill="#fff" stroke="#1d1a14" stroke-width="1.5" transform="rotate(-25 -9 -12)"/><ellipse cx="9" cy="-12" rx="9" ry="6" fill="#fff" stroke="#1d1a14" stroke-width="1.5" transform="rotate(25 9 -12)"/>'+
+'<ellipse cx="0" cy="2" rx="17" ry="14" fill="'+(q?'#ff9f1c':'#ffc22e')+'" stroke="#1d1a14" stroke-width="2"/><path d="M-9 -9 Q-12 2 -9 13 M9 -9 Q12 2 9 13" stroke="#1d1a14" stroke-width="4" fill="none"/>'+
+(q?'<path d="M-9 -14 L-6 -24 L-2 -17 L0 -26 L2 -17 L6 -24 L9 -14 Z" fill="#ffc22e" stroke="#1d1a14" stroke-width="1.5"/>':'')+
+'<circle cx="0" cy="3" r="8.5" fill="#fff" stroke="#1d1a14" stroke-width="1.5"/><text x="0" y="7.5" text-anchor="middle" style="font:600 13px Fredoka,sans-serif;fill:#1d1a14">'+v+'</text></g>'}
+const drop='<svg width="18" height="22" viewBox="-9 -11 18 22" aria-hidden="true"><path d="M0 -10 C5 -3 8 1 8 5 A8 8 0 0 1 -8 5 C-8 1 -5 -3 0 -10 Z" fill="#ffb000" stroke="#1d1a14" stroke-width="1.5"/></svg>';
+const hex=(x,y,s)=>{let p=[];for(let i=0;i<6;i++){const a=Math.PI/180*(60*i-30);p.push((x+s*Math.cos(a)).toFixed(1)+','+(y+s*Math.sin(a)).toFixed(1))}return p.join(' ')};
+$('logo').innerHTML=bee(0,2,'Σ',1.25);
+
+/* ---------- home ---------- */
+function drawHome(){
+  $('tot').innerHTML=drop+' '+jar()+' honey';
+  $('play').textContent='Journey level '+save.jmax;
+  $('free').innerHTML='<button class="mode seek" id="fsb"><b>Seek endless</b><span>Level '+save.fs+' · place bees so numbers add up</span></button>'+
+    '<button class="mode pour" id="fpb"><b>Pour endless</b><span>Level '+save.fp+' · steer honey into jars</span></button>'+
+    '<button class="mode seek" id="dsb"><b>Daily Seek</b><span>'+(save.best['ds:'+today()]!==undefined?'Done today · best '+save.best['ds:'+today()]:'Same board for everyone today')+'</span></button>'+
+    '<button class="mode pour" id="dpb"><b>Daily Pour</b><span>'+(save.best['dp:'+today()]!==undefined?'Done today · best '+save.best['dp:'+today()]:'Same board for everyone today')+'</span></button>';
+  $('fsb').onclick=()=>startFree('seek');$('fpb').onclick=()=>startFree('pour');$('dsb').onclick=()=>startDaily('seek');$('dpb').onclick=()=>startDaily('pour');
+  const n=chambersOpen();
+  if(!n)$('ch').innerHTML='<p class="note">The first royal chamber opens after Journey level 10. Chambers are optional, very hard, and change every Monday.</p>';
+  else{let h='';for(let i=1;i<=n;i++){const done=save.ch.includes(i);h+='<button class="cham'+(done?' done':'')+'" data-c="'+i+'"><b>Chamber '+i+' · '+(i%2?'Seek':'Pour')+'</b><span>'+(done?'Cleared this week':'+'+jellyFor(i)+' royal jelly')+'</span></button>'}
+    $('ch').innerHTML='<div class="chrow">'+h+'</div>';$('ch').querySelectorAll('.cham').forEach(b=>b.onclick=()=>startChamber(+b.dataset.c))}
+  const last=Math.ceil((save.jmax+14)/15)*15;let h='';
+  for(let w=0;w*15<last;w++){const a=w*15+1,g=gateFor(a);
+    h+='<div class="world">'+world(a)+' <small>Levels '+a+'–'+(a+14)+(g?' · needs '+g+' honey':'')+(jar()<g?' · locked':'')+'</small></div><div class="row">';
+    for(let L=a;L<a+15;L++){const m=modeOf(L),b=save.best['j:'+L],ok=unlocked(L),cur=L===save.jmax&&ok;
+      h+='<button class="node '+m+(cur?' cur':'')+(ok?'':' lock')+'" data-l="'+L+'" aria-label="Level '+L+', '+m+(ok?'':' locked')+'"><em>'+(m==='boss'?'BOSS':m.toUpperCase())+'</em><b>'+L+'</b><i>'+(b!==undefined?b:'')+'</i></button>'}
+    h+='</div>'}
+  $('worlds').innerHTML=h;
+  $('worlds').querySelectorAll('.node').forEach(b=>b.onclick=()=>{const L=+b.dataset.l;if(unlocked(L))startJourney(L);else if(L<=save.jmax)toast('You need '+gateFor(L)+' honey in your jar to open '+world(L)+'. Replay levels or play Free Play to earn more.')});
+  drawBoard();
+}
+function toast(t){$('mapmsg').textContent=t;$('mapmsg').style.display='block';$('mapmsg').scrollIntoView({block:'nearest'})}
+function showGame(){$('home').style.display='none';$('top').style.display='none';$('game').style.display='block';$('win').style.display='none';$('mapmsg').style.display='none';window.scrollTo(0,0)}
+function back(){$('game').style.display='none';$('top').style.display='block';$('home').style.display='block';drawHome()}
+$('back').onclick=back;
+$('play').onclick=()=>{const L=save.jmax;if(!unlocked(L)){toast('You need '+gateFor(L)+' honey in your jar to open '+world(L)+'. Replay levels or play Free Play to earn more.');return}startJourney(L)};
+
+/* ---------- starting levels ---------- */
+let G=null;
+const TIPS={1:'Pick a bee, then tap a dashed cell. Every number must equal the total of the bees touching it. A wrong bee stings.',2:'Each correct bee in a row earns one more honey than the last. A sting resets the flow.',3:'A 0 means no bee touches it. Start there.',4:'Finish with all 3 hearts to double your honey.',10:'New mode: Pour. Tap cells to flip their flaps, then pour. Fill each jar with its number of streams.',11:'Colours must never meet in the same cell, or the honey spoils.',12:'Two streams of the same colour can merge into one jar.',15:'Boss: solve the Seek board, then the Pour board, on one set of hearts.'};
+function startJourney(L){const m=modeOf(L),i=idx(L);const key='j:'+L;
+  if(m==='seek')playSeek(HS.generate(i.s),{type:'journey',L,key,title:'Level '+L,sub:world(L)+' · Seek',tip:TIPS[L]});
+  else if(m==='pour')playPour(PE.generate(i.p),{type:'journey',L,key,title:'Level '+L,sub:world(L)+' · Pour',tip:TIPS[L]});
+  else playSeek(HS.generate(i.s+2,{...HS.params(i.s+2),salt:777}),{type:'boss',phase:1,L,key,title:'Level '+L+' · Boss',sub:world(L)+' · phase 1 of 2: Seek',tip:TIPS[L]||'Boss: Seek first, then Pour. Your hearts carry over.',pidx:i.p+2})}
+function startFree(k){if(k==='seek')playSeek(HS.generate(save.fs,{...HS.params(save.fs),salt:4242}),{type:'free',mode:'seek',n:save.fs,key:'fs:'+save.fs,title:'Seek endless '+save.fs,sub:'Free Play'});
+  else playPour(PE.generate(save.fp,{...PE.params(save.fp),salt:9191}),{type:'free',mode:'pour',n:save.fp,key:'fp:'+save.fp,title:'Pour endless '+save.fp,sub:'Free Play'})}
+function startDaily(k){const t=today();if(k==='seek')playSeek(HS.generate(30,{...HS.params(30),salt:DAYN*3}),{type:'daily',mode:'seek',key:'ds:'+t,title:'Daily Seek',sub:t});
+  else playPour(PE.generate(30,{...PE.params(30),salt:DAYN*5}),{type:'daily',mode:'pour',key:'dp:'+t,title:'Daily Pour',sub:t})}
+function startChamber(n){const sub='Optional · new board every Monday · 1 heart · no hints';
+  if(n%2)playSeek(HS.generate(1000+n,HS.chamber(n),WKN),{type:'chamber',n,title:'Royal chamber '+n,sub,tip:'One sting ends the chamber. Clear it to add '+jellyFor(n)+' royal jelly to this week.'});
+  else playPour(PE.generate(5000+n,PE.chamber(n),WKN),{type:'chamber',n,title:'Royal chamber '+n,sub,tip:'One failed pour ends the chamber. Clear it to add '+jellyFor(n)+' royal jelly to this week.'})}
+function frame(cells){const xs=cells.map(c=>c[0]),ys=cells.map(c=>c[1]);const pad=SZ+6;$('board').setAttribute('viewBox',(Math.min(...xs)-pad)+' '+(Math.min(...ys)-pad)+' '+(Math.max(...xs)-Math.min(...xs)+2*pad)+' '+(Math.max(...ys)-Math.min(...ys)+2*pad))}
+function base(kind,ctx,hearts){
+  const ch=ctx.type==='chamber';
+  G={kind,ctx,hints:0,won:false,lost:false,hearts:hearts||(ch?1:3),maxH:ch?1:3,flash:0,wrong:new Set(),helper:false};
+  $('game').classList.toggle('royal',ch);$('gt').textContent=ctx.title;$('gw').textContent=ctx.sub;
+  $('hint').style.display=ch?'none':'';$('pour').style.display=kind==='pour'?'':'none';$('tray').style.display=kind==='seek'?'':'none';
+  const fk=ctx.key||'';if(!ch&&fk&&(save.fails[fk+(ctx.phase===2?'#2':'')]||0)>=2)G.helper=true;
+}
+
+/* ---------- Seek ---------- */
+function playSeek(g,ctx,hearts){showGame();base('seek',ctx,hearts);Object.assign(G,{g,placed:{},sel:null,flow:0,honey:0,best:0});
+  G.pos=g.cells.map(([q,r])=>[SZ*s3*(q+r/2),SZ*1.5*r]);frame(G.pos);
+  G.tip=ctx.tip||'Place every bee from the tray. Each number is the total of the bees touching it.';
+  if(G.helper){const k=Object.keys(g.solution)[0];G.placed[k]=g.solution[k];G.tip='A helper bee placed one bee after two tries. Honey here is capped at the 1× rate.'}
+  renderSeek()}
+const sLeft=()=>{const c={};for(const v of G.g.tray)c[v]=(c[v]||0)+1;for(const k in G.placed)c[G.placed[k]]--;return c};
+const sSum=i=>G.g.nb[i].reduce((s,n)=>s+(G.placed[n]||0),0);
+function renderSeek(){const g=G.g;let s='';
+  g.cells.forEach((_,i)=>{const[x,y]=G.pos[i],t=g.types[i];
+    if(t==='s'){const p=G.placed[i],w=G.wrong.has(i);s+='<g class="slot" data-i="'+i+'" role="button" aria-label="'+(p?'Bee worth '+p:'Empty cell')+'"><polygon points="'+hex(x,y,SZ-2)+'" style="fill:'+(p?'var(--honeyc)':'var(--wax)')+';stroke:'+(w?'var(--bad)':'var(--line)')+';stroke-width:'+(w?4:2)+';'+(p?'':'stroke-dasharray:6 5')+'"/>'+(p?bee(x,y,p,1):'')+'</g>'}
+    else{let f='var(--waxe)',tc='var(--ink)';if(t==='c'&&sSum(i)===g.targets[i]){f='var(--okb)';tc='var(--ok)'}
+      s+='<polygon points="'+hex(x,y,SZ-2)+'" style="fill:'+f+';stroke:var(--line);stroke-width:1"/>';
+      if(t==='c')s+='<text x="'+x.toFixed(1)+'" y="'+(y+9).toFixed(1)+'" text-anchor="middle" style="font:600 26px Fredoka,sans-serif;fill:'+tc+'">'+g.targets[i]+'</text>'}});
+  $('board').innerHTML=s;$('board').querySelectorAll('.slot').forEach(e=>e.onclick=()=>seekTap(+e.dataset.i));
+  const c=sLeft(),vals=Object.keys(c).map(Number).filter(v=>c[v]>0).sort((a,b)=>a-b);
+  if(G.sel===null||!c[G.sel])G.sel=vals[0]??null;
+  $('tray').innerHTML=vals.length?'<span style="font-weight:700;color:var(--mute)">Tray</span>'+vals.map(v=>'<button class="tok'+(v===G.sel?' sel':'')+'" data-v="'+v+'" aria-pressed="'+(v===G.sel)+'" aria-label="'+c[v]+' bees worth '+v+'"><svg width="40" height="36" viewBox="-20 -24 40 40" aria-hidden="true">'+bee(0,0,v,0.95)+'</svg><span class="n">×'+c[v]+'</span></button>').join(''):'<span style="font-weight:700;color:var(--mute)">Tray empty</span>';
+  $('tray').querySelectorAll('.tok').forEach(b=>b.onclick=()=>{G.sel=+b.dataset.v;renderSeek()});
+  hud();if(!G.flash)$('msg').textContent=G.tip;
+  if(vals.length===0&&g.cells.every((_,i)=>g.types[i]!=='c'||sSum(i)===g.targets[i])&&!G.won)win()}
+function seekTap(i){if(G.won||G.lost)return;G.wrong.clear();G.flash=0;
+  if(G.placed[i]){say('That bee is right where it belongs.');return}
+  const c=sLeft();if(G.sel===null||!c[G.sel])return;
+  if(G.g.solution[i]!==G.sel){G.hearts--;G.wrong=new Set([i]);const lost=G.flow;G.flow=0;renderSeek();shake();if(G.hearts<=0)return lose();
+    say('Stung! That bee didn\'t belong there. −1 heart'+(lost?', and your flow of '+lost+' reset':'')+'.');return}
+  G.placed[i]=G.sel;G.flow++;G.honey+=G.flow;renderSeek();if(!G.won&&G.flow>=3&&G.ctx.type!=='chamber')say('Flow '+G.flow+'! That bee was worth +'+G.flow+' honey.')}
+
+/* ---------- Pour ---------- */
+function playPour(P,ctx,hearts){showGame();base('pour',ctx,hearts);
+  Object.assign(G,{P,fl:P.start.map(r=>r.slice()),sim:null,step:0,busy:false});
+  const w=SZ*s3;G.cp=(r,i)=>[(i-(P.top-1+r)/2)*w,r*1.5*SZ];
+  const pts=[];for(let j=0;j<P.top+P.rows;j++)pts.push(G.cp(P.rows,j));pts.push([0,-1.6*SZ]);pts.push(G.cp(P.rows,0).map((v,k)=>k?v+SZ*0.6:v));frame(pts);
+  G.tip=ctx.tip||'Tap cells to flip their flaps. Fill each jar with its number of streams of its colour, then pour.';
+  if(G.helper){setStream(0);G.tip='A helper bee set one stream for you after two tries. Honey here is capped at the 1× rate.'}
+  renderPour()}
+function streamCells(k){const P=G.P;let i=P.potPos[k];const out=[];for(let r=0;r<P.rows;r++){out.push([r,i]);i+=P.solution[r][i]}return out}
+function setStream(k){streamCells(k).forEach(([r,i])=>{if(!G.P.wall[r][i])G.fl[r][i]=G.P.solution[r][i]})}
+function renderPour(n){const P=G.P;let s='';
+  const tint={};if(G.sim&&n)G.sim.paths.forEach(p=>p.path.slice(0,n).forEach(([r,i])=>{tint[r+','+i]=tint[r+','+i]||p.c}));
+  P.potPos.forEach((p,k)=>{const[x]=G.cp(0,p);const y=-1.45*SZ;s+='<path d="M'+(x-20)+' '+(y-16)+' h40 l-7 28 h-26 z" fill="'+PCOL[P.potCol[k]]+'" stroke="#1d1a14" stroke-width="1.5"/>'});
+  for(let r=0;r<P.rows;r++)for(let i=0;i<P.top+r;i++){const[x,y]=G.cp(r,i),k=r+','+i;
+    if(P.wall[r][i]){s+='<polygon points="'+hex(x,y,SZ-2)+'" style="fill:var(--ink);opacity:.78"/>';continue}
+    const al=PE.allowed(P,r,i),lock=P.locked[k]||al.length<2,d=G.fl[r][i]?1:-1,tc=tint[k];
+    s+='<g class="flap" data-r="'+r+'" data-i="'+i+'"'+(lock?' style="cursor:default"':'')+'><polygon points="'+hex(x,y,SZ-2)+'" style="fill:'+(tc?PCOL[tc]:'var(--wax)')+';fill-opacity:'+(tc?.35:1)+';stroke:'+(G.spoilAt===k?'var(--bad)':'var(--line)')+';stroke-width:'+(G.spoilAt===k?4:2)+'"/>'+
+      '<path d="M'+(x-d*9)+' '+(y-10)+' L'+(x+d*9)+' '+(y+10)+' M'+(x+d*9)+' '+(y+10)+' l'+(-d*11)+' 0 M'+(x+d*9)+' '+(y+10)+' l0 -11" stroke="'+(lock?'var(--mute)':'#854F0B')+'" stroke-width="4" stroke-linecap="round" fill="none"/>'+
+      (P.locked[k]?'<circle cx="'+(x+SZ*0.45)+'" cy="'+(y-SZ*0.45)+'" r="6" fill="var(--mute)"/>':'')+'</g>'}
+  for(let j=0;j<P.top+P.rows;j++){const[x,y]=G.cp(P.rows,j),J=P.jars[j],got=G.sim&&n>=P.rows+1?(G.sim.got[j]||[]).length:null;
+    if(J)s+='<rect x="'+(x-26)+'" y="'+(y-22)+'" width="52" height="60" rx="10" style="fill:var(--wax);stroke:'+PCOL[J.c]+';stroke-width:3"/><text x="'+x.toFixed(1)+'" y="'+(y+10).toFixed(1)+'" text-anchor="middle" style="font:600 20px Fredoka,sans-serif;fill:'+PCOL[J.c]+'">×'+J.n+'</text>'+(got!==null?'<text x="'+x.toFixed(1)+'" y="'+(y+30).toFixed(1)+'" text-anchor="middle" style="font-size:12px;font-weight:700;fill:'+(got===J.n?'var(--ok)':'var(--bad)')+'">got '+got+'</text>':'');
+    else s+='<line x1="'+(x-18)+'" y1="'+(y+24)+'" x2="'+(x+18)+'" y2="'+(y+24)+'" stroke="var(--line)" stroke-dasharray="4 4"/>'}
+  if(G.sim&&n)G.sim.paths.forEach(p=>{const pts=[[G.cp(0,p.path[0][1])[0],-1.0*SZ]].concat(p.path.slice(0,n).map(([r,i])=>G.cp(r,i)));s+='<polyline points="'+pts.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')+'" fill="none" stroke="'+PCOL[p.c]+'" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>'});
+  $('board').innerHTML=s;
+  $('board').querySelectorAll('.flap').forEach(e=>e.onclick=()=>flip(+e.dataset.r,+e.dataset.i));
+  hud();if(!G.flash)$('msg').textContent=G.tip}
+function flip(r,i){if(G.won||G.lost||G.busy)return;const P=G.P;if(P.locked[r+','+i]){say('That flap is locked.');return}if(PE.allowed(P,r,i).length<2){say('A wax wall below means this flap can only point one way.');return}
+  G.fl[r][i]^=1;G.sim=null;G.spoilAt=null;G.flash=0;renderPour()}
+$('pour').onclick=()=>{if(G.kind!=='pour'||G.won||G.lost||G.busy)return;const res=PE.check(G.P,G.fl);G.sim=res.sim;G.busy=true;G.spoilAt=null;let n=1;
+  const step=()=>{renderPour(n);if(n<G.P.rows+1){n++;setTimeout(step,240);return}G.busy=false;
+    if(res.ok)return win();
+    if(res.sim.spoil)G.spoilAt=res.sim.spoil.r+','+res.sim.spoil.i;
+    const why={spoil:'Two colours met in the highlighted cell and spoiled.',wall:'Honey ran into a wax wall.',spill:'A stream landed where there is no jar and spilled.',colour:'A jar got the wrong colour.',count:'A jar didn\'t get its number of streams.'}[res.why];
+    G.hearts--;renderPour(n);shake();if(G.hearts<=0)return lose();say(why+' −1 heart. Flip some flaps and pour again.')};step()};
+
+/* ---------- shared ---------- */
+function hud(){const ch=G.ctx.type==='chamber',mh=G.helper?1:(MULT[G.hearts]||1);
+  $('gs').innerHTML='<span class="hearts" aria-label="'+G.hearts+' hearts left">'+'♥'.repeat(G.hearts)+'<span style="opacity:.3">'+'♥'.repeat(Math.max(0,G.maxH-G.hearts))+'</span></span>';
+  let h=ch?'<span><b>Royal jelly</b> '+jellyFor(G.ctx.n)+' on clear</span>':'';
+  if(!ch&&G.kind==='seek')h+='<span>'+drop+' <b>'+G.honey+'</b> honey</span><span class="'+(G.flow>=3?'hot':'')+'">Flow <b>'+G.flow+'</b>'+(G.flow?' · next bee +'+(G.flow+1):'')+'</span>';
+  if(!ch&&G.kind==='pour')h+='<span>'+drop+' <b>'+(2*G.P.pots*G.P.rows)+'</b> honey on clear</span>';
+  if(!ch)h+='<span>Finish bonus <b>×'+(G.kind==='pour'&&G.hints?1:mh)+'</b></span>';
+  if(G.ctx.type==='boss')h+='<span>Boss · phase '+G.ctx.phase+' of 2</span>';
+  $('hud').innerHTML=h;$('hint').textContent=hasJelly()?'Royal jelly hint':'Hint'}
+function say(t){G.flash=1;$('msg').textContent=t}
+function shake(){$('board').classList.remove('shake');void $('board').offsetWidth;$('board').classList.add('shake')}
+$('reset').onclick=()=>{if(!G||G.won)return;restart()};
+function restart(){const c=G.ctx;if(c.type==='journey')startJourney(c.L);else if(c.type==='free')startFree(c.mode);else if(c.type==='daily')startDaily(c.mode);else if(c.type==='chamber')startChamber(c.n);
+  else if(c.type==='boss'){if(c.phase===2)bossPour(c,3,c.seekHoney,true);else startJourney(c.L)}}
+$('hint').onclick=()=>{if(!G||G.won||G.lost||G.ctx.type==='chamber'||G.busy)return;
+  if(G.kind==='seek'){const sol=G.g.solution;const t=Object.keys(sol).map(Number).find(i=>!G.placed[i]);if(t===undefined)return;
+    let cost;if(hasJelly()){save.jelly=today();persist();cost='Royal jelly used: your flow keeps going.'}else{G.flow=0;cost='Hints reset your flow.'}
+    G.placed[t]=sol[t];G.hints++;G.wrong.clear();renderSeek();if(!G.won)say('Hint: a bee worth '+sol[t]+' placed. '+cost)}
+  else{const P=G.P;let k=-1;for(let q=0;q<P.pots;q++){if(streamCells(q).some(([r,i])=>!P.wall[r][i]&&G.fl[r][i]!==P.solution[r][i])){k=q;break}}
+    if(k<0)return say('Every stream is already set. Pour!');setStream(k);if(!hasJelly())G.hints++;else{save.jelly=today();persist()}G.sim=null;G.spoilAt=null;renderPour();say('Hint: the '+PNAME[P.potCol[k]]+' pot\'s stream is set. '+(hasJelly()?'':'Finish bonus is now ×1.'))}};
+function lose(){G.lost=true;const c=G.ctx;
+  if(c.type!=='chamber'&&c.key){const fk=c.key+(c.phase===2?'#2':'');save.fails[fk]=(save.fails[fk]||0)+1;persist()}
+  $('ws').innerHTML='';$('win').querySelector('h2').textContent=c.type==='chamber'?'The chamber sealed':'Out of hearts';
+  const prog=G.kind==='seek'?'You placed '+Object.keys(G.placed).length+' of '+G.g.tray.length+' bees.':'Every jar must be exact before the pour counts.';
+  $('wt').textContent=prog+' '+(c.type==='chamber'?'The board stays the same all week, so study it and try again.':c.type==='boss'&&c.phase===2?'You keep your Seek honey; the Pour phase restarts with 3 hearts.':(c.key&&(save.fails[c.key]||0)>=2?'Next try, a helper bee will set one piece for you.':'The board stays the same, so try again.'));
+  $('next').textContent='Try again';$('msg').textContent='Out of hearts.';$('win').style.display='block';$('win').scrollIntoView({behavior:'smooth',block:'nearest'})}
+function credit(mode,gain,lvKey){if(mode==='seek'){save.seek+=gain;if(!save.lS.includes(lvKey))save.lS.push(lvKey)}else{save.pour+=gain;if(!save.lP.includes(lvKey))save.lP.push(lvKey)}}
+function bossPour(c,hearts,seekHoney,restarted){const i=idx(c.L);playPour(PE.generate(c.pidx,{...PE.params(c.pidx),salt:778}),{...c,phase:2,seekHoney,restarted,sub:world(c.L)+' · phase 2 of 2: Pour',tip:'Phase 2: pour the honey. Your hearts carried over from Seek.'},hearts)}
+function win(){G.won=true;rollWeek();const c=G.ctx;let mult=G.helper?1:MULT[G.hearts];if(G.kind==='pour'&&G.hints)mult=1;
+  const raw=G.kind==='seek'?G.honey:2*G.P.pots*G.P.rows;
+  if(c.type==='boss'&&c.phase===1){$('win').querySelector('h2').textContent='Phase 1 cleared';$('ws').innerHTML='<span class="big">'+drop+' '+raw+' Seek honey</span>';$('wt').textContent='Now pour the honey. '+G.hearts+(G.hearts===1?' heart carries':' hearts carry')+' over.';$('next').textContent='Start Pour phase';G.bossNext={seekHoney:raw,hearts:G.hearts};showWin();return}
+  if(c.type==='chamber'){const first=!save.ch.includes(c.n);if(first){save.ch.push(c.n);if(c.n%2)save.jS+=jellyFor(c.n);else save.jP+=jellyFor(c.n)}persist();publish();
+    $('win').querySelector('h2').textContent='Chamber cleared';$('ws').innerHTML='<span class="big">+'+(first?jellyFor(c.n):0)+' royal jelly</span>';$('wt').textContent=first?'Added to this week\'s leaderboard score.':'Already cleared this week. A new board arrives Monday.';$('next').textContent='Back to the hive';showWin();return}
+  let total,calc;
+  if(c.type==='boss'){if(c.restarted)mult=1;total=Math.round((c.seekHoney+raw)*mult*1.5);calc=c.seekHoney+' Seek + '+raw+' Pour × '+mult+' finish × 1.5 boss'}
+  else{total=Math.round(raw*mult);calc=raw+(G.kind==='seek'?' flow honey':' pour honey')+' × '+mult+' finish bonus'}
+  const prev=save.best[c.key]||0,gain=Math.max(0,total-prev);save.best[c.key]=Math.max(prev,total);
+  if(c.type==='journey'||c.type==='boss'){if(c.L===save.jmax)save.jmax=c.L+1;delete save.fails[c.key];delete save.fails[c.key+'#2']}
+  if(c.type==='free'){if(c.mode==='seek'&&c.n===save.fs)save.fs++;if(c.mode==='pour'&&c.n===save.fp)save.fp++;delete save.fails[c.key]}
+  if(c.type==='boss'){const sg=Math.round(gain*c.seekHoney/Math.max(1,c.seekHoney+raw));credit('seek',sg,c.key);credit('pour',gain-sg,c.key)}else credit(G.kind,gain,c.key);
+  persist();publish();
+  $('win').querySelector('h2').textContent=c.type==='boss'?'Boss defeated':'Hive balanced';
+  $('ws').innerHTML='<span class="big">'+drop+' '+total+' honey</span><span class="calc">'+calc+'</span>';
+  $('wt').textContent=(gain?'+'+gain+' honey to your jar'+(prev?' (beat your best of '+prev+')':'')+'. ':'Your best here is '+prev+', so no new honey. ')+(G.hearts<3&&!G.helper?'Finish with all 3 hearts to double it.':'');
+  if(c.type==='journey'||c.type==='boss'){const nx=c.L+1;$('next').textContent=unlocked(nx)?'Next level':'Need '+gateFor(nx)+' honey for '+world(nx)}
+  else $('next').textContent=c.type==='free'?'Next level':'Back to the hive';
+  showWin()}
+function showWin(){$('msg').textContent=G.kind==='seek'?'Every number adds up.':'Every jar is full.';$('win').style.display='block';$('win').scrollIntoView({behavior:'smooth',block:'nearest'})}
+$('next').onclick=()=>{const c=G.ctx;if(G.lost)return restart();
+  if(c.type==='boss'&&c.phase===1&&G.bossNext)return bossPour(c,G.bossNext.hearts,G.bossNext.seekHoney,false);
+  if(c.type==='journey'||c.type==='boss'){if(unlocked(c.L+1))startJourney(c.L+1);else back();return}
+  if(c.type==='free')return startFree(c.mode);back()};
+
+/* ---------- leaderboard ---------- */
+let DB=null,U=null,me=null,rows=[],canWrite=true,board='all';
+const curW=d=>d.wk===WK?d:{seek:0,pour:0,jS:0,jP:0,lS:0,lP:0};
+const score=(d,b)=>b==='seek'?(d.seek||0)+(d.jS||0):b==='pour'?(d.pour||0)+(d.jP||0):(d.seek||0)+(d.pour||0)+(d.jS||0)+(d.jP||0);
+const qual=(d,b)=>b==='seek'?(d.lS||0)>=MIN_MODE:b==='pour'?(d.lP||0)>=MIN_MODE:((d.seek||0)+(d.pour||0))>=MIN_H&&((d.lS||0)+(d.lP||0))>=MIN_L&&(d.lS||0)>=1&&(d.lP||0)>=1;
+const prevS=d=>d.wk===PWK?score(d,'all'):d.prevWk===PWK?(d.prevScore||0):0;
+function prevRank(){return rows.map(r=>({id:r.uid,s:prevS(r)})).filter(r=>r.s>=MIN_H).sort((a,b)=>b.s-a.s)}
+function hasJelly(){if(!me)return false;const i=prevRank().findIndex(r=>r.id===me);return i>=0&&i<3&&save.jelly!==today()}
+const mine=()=>({seek:save.seek,pour:save.pour,jS:save.jS,jP:save.jP,lS:save.lS.length,lP:save.lP.length});
+async function publish(){if(!DB||!me||!canWrite)return;try{await DB.doc('board/'+me).set({uid:me,wk:save.wk,...mine(),total:jar(),prevWk:save.prevWk,prevScore:save.prevScore})}catch(e){canWrite=false;drawBoard()}}
+$('lbtabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{board=b.dataset.b;$('lbtabs').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawBoard()});
+async function drawBoard(){const m=mine(),el=$('lb');
+  const prog=board==='all'?'<div class="prog"><div><span>Honey this week</span><b>'+Math.min(m.seek+m.pour,MIN_H)+' / '+MIN_H+'</b><i style="width:'+Math.min(100,(m.seek+m.pour)/MIN_H*100)+'%"></i></div><div><span>Levels this week</span><b>'+Math.min(m.lS+m.lP,MIN_L)+' / '+MIN_L+'</b><i style="width:'+Math.min(100,(m.lS+m.lP)/MIN_L*100)+'%"></i></div><div><span>Both modes played</span><b>'+((m.lS?1:0)+(m.lP?1:0))+' / 2</b><i style="width:'+((m.lS?50:0)+(m.lP?50:0))+'%"></i></div></div>'
+    :'<div class="prog"><div><span>'+(board==='seek'?'Seek':'Pour')+' levels this week</span><b>'+Math.min(board==='seek'?m.lS:m.lP,MIN_MODE)+' / '+MIN_MODE+'</b><i style="width:'+Math.min(100,(board==='seek'?m.lS:m.lP)/MIN_MODE*100)+'%"></i></div></div>';
+  const you='<p class="you">Your week: '+score(m,board)+' points'+(board==='all'?' ('+(m.seek+m.pour)+' honey + '+(m.jS+m.jP)+' jelly)':'')+'</p>';
+  if(!DB){el.innerHTML='<p class="note">The shared leaderboard needs you to be signed in to claude.ai. Your progress is still saved here.</p>'+you+prog;return}
+  const list=rows.map(r=>({id:r.uid,d:curW(r)})).filter(r=>r.id);
+  const ranked=list.filter(r=>qual(r.d,board)).sort((a,b)=>score(b.d,board)-score(a.d,board));
+  let names={};try{names=await U.profiles(ranked.slice(0,20).map(r=>r.id))}catch(e){}
+  const top3=prevRank().slice(0,3).map(r=>r.id);
+  let t=ranked.slice(0,20).map((r,i)=>{const nm=(names[r.id]&&names[r.id].name)||'A beekeeper';
+    const b=(i<3?'<span class="bd g">Top 3</span>':i<10?'<span class="bd">Top 10</span>':'')+(top3.includes(r.id)&&board==='all'?' <span class="bd j">Royal jelly hints</span>':'');
+    return '<tr'+(r.id===me?' class="me"':'')+'><td>'+(i+1)+'</td><td>'+esc(nm)+(r.id===me?' (you)':'')+' '+b+'</td><td>'+score(r.d,board)+'</td></tr>'}).join('');
+  if(!t)t='<tr><td colspan="3" class="note">No one has qualified yet this week. Be the first.</td></tr>';
+  const rk=ranked.findIndex(r=>r.id===me);
+  el.innerHTML='<p class="you">'+(rk>=0?'You\'re #'+(rk+1)+' on this board.':'Not ranked on this board yet.')+(hasJelly()?' Royal jelly hint ready today.':'')+'</p>'+you+prog+
+    '<table><thead><tr><th>#</th><th>Beekeeper</th><th>Score</th></tr></thead><tbody>'+t+'</tbody></table>'+
+    (list.length-ranked.length>0?'<p class="note">'+(list.length-ranked.length)+' more still working towards qualifying.</p>':'')+
+    (canWrite?'':'<p class="note">You can view the board, but your access to this page doesn\'t let you post scores. The owner can give you Contributor access.</p>')}
+(async()=>{try{DB=await claude.use('db');U=await claude.use('user');if(U)me=await U.id();if(!DB){drawBoard();return}
+  if(U&&U.can){const c=await U.can('data.write');if(c===false)canWrite=false}
+  DB.collection('board').onSnapshot(s=>{rows=s.docs.map(d=>({...d.data(),uid:d.data().uid||d.id}));drawBoard()},()=>{});publish()}catch(e){drawBoard()}})();
+drawHome();
+}
+</script></body></html>
