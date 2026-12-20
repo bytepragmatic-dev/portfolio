@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#140D06">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Hive Journey demo</title>
 <!--
   Hive Journey offline demo. One self-contained page: no server, no sign-in, no network.
@@ -15,10 +18,13 @@
 :root{--ink:#1C1408;--bg:#140D06;--panel:#1E140A;--edge:#3A2610;--gold:#F5B21B;--deep:#B87A00;--cream:#FFF4DA;--pale:#FFF1D0;--pink:#E85D8A;--red:#F2545B;--green:#4E8F4A;--lilac:#9B87F5;--meadow:#EDEFDF;--muted:#8A7D5E;--line:#ECE4CF}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#0b0703}
-body{font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);display:flex;justify-content:center}
-#app{position:relative;width:100%;max-width:420px;min-height:100vh;overflow:hidden;background:var(--meadow)}
+body{align-items:center;font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);display:flex;justify-content:center}
+/* Phones: the demo fills the screen. Computers and tablets: a 390x844 phone frame, centred. */
+#phone{position:relative;width:100%;height:100vh;height:100dvh;overflow:hidden;transform:translateZ(0)}
+#app{position:relative;width:100%;height:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;background:var(--meadow)}
+@media (min-width:600px){body{background:radial-gradient(circle at 50% 30%,#3A2610,#0b0703 70%)}#phone{width:390px;height:min(844px,calc(100dvh - 48px));border-radius:44px;box-shadow:0 0 0 10px #1C1408,0 0 0 12px #3A2610,0 30px 80px rgba(0,0,0,.6)}}
 #app.dark{background:var(--bg);color:var(--cream)}
-.scr{position:relative;min-height:100vh;padding:16px 18px 96px}
+.scr{position:relative;min-height:100%;padding:16px 18px 96px}
 h1,h2,.title{font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif;font-weight:800;margin:0;letter-spacing:-.01em}
 .cap{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--deep)}
 .dark .cap{color:var(--gold)}
@@ -41,7 +47,7 @@ button:disabled{opacity:.45;cursor:default}
 .top{display:flex;align-items:center;gap:8px;margin-bottom:12px}
 .wax{display:inline-block;width:14px;height:14px;background:var(--gold);clip-path:polygon(25% 5%,75% 5%,100% 50%,75% 95%,25% 95%,0 50%)}
 .drop{color:var(--gold)}
-nav{position:fixed;bottom:0;width:100%;max-width:420px;display:flex;background:#fff;border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:5}
+nav{position:fixed;bottom:0;width:100%;display:flex;background:#fff;border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:5}
 nav button{flex:1;background:none;font-size:11px;font-weight:700;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0}
 nav button b{font-size:18px;line-height:1}
 nav button.on{color:var(--ink)}
@@ -78,7 +84,7 @@ nav button.on b{background:#FCE7B0;border-radius:10px;padding:0 10px}
 .shake{animation:shake .25s 2}
 /* overlays */
 .ov{position:fixed;inset:0;display:flex;justify-content:center;z-index:10}
-.ov>div{width:100%;max-width:420px;background:rgba(20,13,6,.95);color:var(--cream);padding:60px 24px 30px;overflow:auto}
+.ov>div{width:100%;background:rgba(20,13,6,.95);color:var(--cream);padding:60px 24px 30px;overflow:auto}
 .ov.sheet>div{background:rgba(28,20,8,.55);padding:0;display:flex;flex-direction:column;justify-content:flex-end}
 .sheet .in{background:#FFFDF6;color:var(--ink);border-radius:32px 32px 0 0;padding:20px 18px 26px}
 .ov h2{font-size:32px;text-align:center}
@@ -100,8 +106,8 @@ nav button.on b{background:#FCE7B0;border-radius:10px;padding:0 10px}
 .node small{font-size:9px;font-weight:700;color:var(--deep)}
 .hive{position:absolute;left:50%;transform:translateX(-50%);text-align:center;font-size:12px;font-weight:800}
 .hive span{display:block;font-size:38px;line-height:1}
-.mapfoot{position:fixed;bottom:64px;width:100%;max-width:420px;padding:10px 18px;z-index:4;background:linear-gradient(transparent,var(--meadow) 30%)}
-.side{position:fixed;top:130px;right:max(10px,calc(50vw - 200px));z-index:4;display:flex;flex-direction:column;gap:14px;align-items:center}
+.mapfoot{position:fixed;bottom:64px;width:100%;padding:10px 18px;z-index:4;background:linear-gradient(transparent,var(--meadow) 30%)}
+.side{position:fixed;top:130px;right:10px;z-index:4;display:flex;flex-direction:column;gap:14px;align-items:center}
 .side button{background:#fff;width:44px;height:44px;border-radius:50%;font-size:18px;box-shadow:0 2px 0 var(--line)}
 .side label{display:block;font-size:10px;font-weight:700;color:var(--muted);text-align:center}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -116,7 +122,7 @@ nav button.on b{background:#FCE7B0;border-radius:10px;padding:0 10px}
 </style>
 </head>
 <body>
-<div id="app"></div>
+<div id="phone"><div id="app"></div></div>
 <script>
 /* ===== Level generators: verbatim copies of game/tools/js/seek.js and pour.js ===== */
 const HS=(()=>{
@@ -269,7 +275,7 @@ return{generate,params,chamber,check,simulate,allowed,W};
 
 /* ===== Rules, ported from the Defold build ===== */
 const $=s=>document.querySelector(s);
-const APP=document.getElementById('app');
+const APP=document.getElementById('app'),PHONE=document.getElementById('phone');
 const COLS=['#F5B21B','#E85D8A','#4FC3E8','#9B87F5'];
 const CNAME=['amber','rose','sky','lilac'];
 const SQ3=Math.sqrt(3);
@@ -386,7 +392,7 @@ function beeSVG(x,y,s,tint,crown){tint=tint||'#F5B21B';const k=s/40;
   '<ellipse cx="0" cy="3" rx="13" ry="15" fill="'+tint+'"/><rect x="-13" y="0" width="26" height="4.5" fill="#1C1408"/><rect x="-11" y="8" width="22" height="4.5" fill="#1C1408"/>'+
   '<circle cx="0" cy="-12" r="7" fill="#1C1408"/>'+(crown?'<path d="M-8 -20 L-5 -28 L0 -22 L5 -28 L8 -20Z" fill="#FFD23F"/>':'')+'</g>'}
 const beeIcon=(b,s,own)=>'<svg width="'+s+'" height="'+s+'" viewBox="-22 -22 44 44" style="'+(own===false?'opacity:.35;filter:grayscale(1)':'')+'">'+beeSVG(0,0,40,b.tint,b.crown)+'</svg>';
-function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2200)}
+function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;PHONE.appendChild(e);setTimeout(()=>e.remove(),2200)}
 let timers=[];const after=(ms,f)=>{timers.push(setTimeout(f,ms))};const clearTimers=()=>{timers.forEach(clearTimeout);timers=[]};
 const waxChip=()=>'<button class="chip" data-go="shop"><span class="wax"></span>'+fmt(D.wax)+'</button>';
 const jarChip=()=>'<span class="chip"><span class="drop">●</span>'+fmt(jar())+'</span>';
@@ -396,8 +402,8 @@ function bindGo(){APP.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{sf
 
 /* ===== Router ===== */
 let CUR=null;
-function go(name,args){clearTimers();closeOv();CUR={name,args:args||{}};APP.className=(SCR[name].dark?'dark':'');SCR[name].build(CUR.args);window.scrollTo(0,0)}
-function overlay(name,o,sheet){closeOv();const e=document.createElement('div');e.className='ov'+(sheet?' sheet':'');e.id='ov';e.innerHTML='<div>'+OV[name](o)+'</div>';document.body.appendChild(e);OV[name+'_bind']&&OV[name+'_bind'](o,e)}
+function go(name,args){clearTimers();closeOv();CUR={name,args:args||{}};APP.className=(SCR[name].dark?'dark':'');SCR[name].build(CUR.args);APP.scrollTop=0}
+function overlay(name,o,sheet){closeOv();const e=document.createElement('div');e.className='ov'+(sheet?' sheet':'');e.id='ov';e.innerHTML='<div>'+OV[name](o)+'</div>';PHONE.appendChild(e);OV[name+'_bind']&&OV[name+'_bind'](o,e)}
 function closeOv(){const e=$('#ov');if(e)e.remove()}
 
 /* ===== Flow (ui/flow.lua) ===== */
@@ -422,7 +428,7 @@ function upcoming(L){const m=J.mode(L);if(m==='boss')return'Boss · Seek then Po
 /* ===== Screens ===== */
 const SCR={};
 SCR.splash={dark:true,build(){
-  APP.innerHTML='<div class="scr" style="display:flex;flex-direction:column;min-height:100vh;padding-bottom:30px">'+
+  APP.innerHTML='<div class="scr" style="display:flex;flex-direction:column;min-height:100%;padding-bottom:30px">'+
   '<div style="flex:1;display:flex;align-items:center;justify-content:center"><svg viewBox="-110 -110 220 220" width="250">'+
   [[0,0,'#F5B21B'],[0,-1,'#FFF1D0'],[1,-1,'#F5B21B'],[1,0,'#FFF1D0'],[0,1,'#E39A0C'],[-1,1,'#FFF1D0'],[-1,0,'#C98A1A']].map(([q,r,c])=>{const R=34,x=R*SQ3*(q+r/2),y=R*1.5*r;return'<polygon points="'+hexPts(x,y,R-3)+'" fill="'+c+'"/>'}).join('')+beeSVG(0,0,44)+beeSVG(-80,-80,20)+beeSVG(82,-50,16)+'</svg></div>'+
   '<h1 class="c" style="font-size:38px">Hive Journey</h1><p class="c" style="opacity:.8;margin:6px 0 26px">Place the bees. Pour the honey.<br>Grow the hive, one flower at a time.</p>'+
