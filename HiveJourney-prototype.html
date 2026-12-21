@@ -276,15 +276,28 @@ return{generate,params,chamber,check,simulate,allowed,W};
 /* ===== Rules, ported from the Defold build ===== */
 const $=s=>document.querySelector(s);
 const APP=document.getElementById('app'),PHONE=document.getElementById('phone');
-const COLS=['#F5B21B','#E85D8A','#4FC3E8','#9B87F5'];
-const CNAME=['amber','rose','sky','lilac'];
+const COLS=['#F5B21B','#E85D8A','#4FC3E8','#9B87F5','#5CC46C','#FF7A3D'];
+// Demo Pour difficulty: more honey colours as levels go on, but every board fits a phone.
+// The phone limit is 10 cells across the bottom row (top + rows <= 10), which keeps cells about 34 px wide
+// on a 390-wide screen, and at most 6 rows. Up to level 50 this is the game's own schedule (PE.params).
+const PHONE_ACROSS=10,PHONE_ROWS=6;
+function pourParams(p){const b=PE.params(p);
+  if(p>140)return{...b,rows:4,top:6,colors:6,pots:6,merge:false};  // 6 colours, one funnel each
+  if(p>90)return{...b,rows:5,top:5,colors:5,pots:5,merge:false};   // 5 colours
+  if(p>50)return{...b,rows:5,top:5,colors:4,pots:5,merge:true};    // 4 colours, one pair shares a jar
+  return b}
+function fitPhone(o){o={...o};o.rows=Math.min(o.rows,PHONE_ROWS,PHONE_ACROSS-o.top);o.pots=Math.min(o.pots,o.top);o.colors=Math.min(o.colors,o.merge?o.pots-1:o.pots);return o}
+const pourGen=(n,opt,wk)=>PE.generate(n,fitPhone(opt||pourParams(n)),wk);
+const CNAME=['amber','rose','sky','lilac','leaf','orange'];
 const SQ3=Math.sqrt(3);
 
 // modules/journey.lua
 const J={
   SIZE:15,
   WORLDS:['Meadow','Clover Meadow','Orchard','Lavender Field','Sunflower Ridge','Heather Moor','Linden Grove','Royal Garden'],
-  mode(L){if(L%15===0)return'boss';if(L<=2)return'pour';if(L===3)return'seek';if(L<=9)return L%2===0?'pour':'seek';return Math.floor((L-10)/3)%2===0?'pour':'seek'},
+  // Demo for now: every Journey level is Pour, and every 15th is a boss (a harder Pour board against the clock).
+  // Seek has its own level track (see SCR.seekgame).
+  mode(L){return L%15===0?'boss':'pour'},
   _c:{seek:[0],pour:[0]},
   modeLevel(L,m){const c=this._c[m];for(let k=c.length;k<=L;k++){const x=this.mode(k);c[k]=c[k-1]+((x===m||x==='boss')?1:0)}return Math.max(1,c[L])},
   worldOf(L){return Math.floor((L-1)/15)+1},
@@ -328,17 +341,20 @@ const SLOTS=4;
 const KEY='hivejourney.demo.v2';
 function fresh(){return{v:2,started:false,level:1,best:{},hearts_left:{},fails:{},free_honey:0,free_best:{seek:0,pour:0},free_run:{seek:0,pour:0},
   wax:120,boosters:{scout:3,freeze:1,cutter:1},bees:{meadow:true},housed:['meadow'],tray_look:'meadow',wax_collected_day:-1,
-  daily:{},streak:0,streak_day:-1,chambers:{},jelly:0,week:-1,week_honey:0,settings:{sound:true,vibration:true},tut:{pour:false,seek:false},free_booster_day:-1}}
+  daily:{},streak:0,streak_day:-1,chambers:{},jelly:0,week:-1,week_honey:0,settings:{sound:true,vibration:true},tut:{pour:false,seek:false},free_booster_day:-1,
+  seek:{level:1,best:{},hearts_left:{},fails:{}}}}
 let D=fresh();
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.v===2)D={...fresh(),...s}}catch(e){}
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
 function rollWeek(){const w=weekNo();if(D.week!==w){D.week=w;D.week_honey=0}}
 rollWeek();
-const jar=()=>D.free_honey+Object.values(D.best).reduce((a,b)=>a+b,0);
+const jar=()=>D.free_honey+Object.values(D.best).reduce((a,b)=>a+b,0)+Object.values(D.seek.best).reduce((a,b)=>a+b,0);
 function journeyClear(L,honey,hearts){const k=String(L),old=D.best[k]||0,gain=Math.max(0,honey-old);
   if(honey>old){D.best[k]=honey;D.hearts_left[k]=hearts}D.fails[k]=0;const wax=J.wax(hearts);D.wax+=wax;rollWeek();D.week_honey+=gain;if(L>=D.level)D.level=L+1;persist();return[gain,wax]}
 function journeyFail(L){const k=String(L);D.fails[k]=(D.fails[k]||0)+1;persist();return D.fails[k]}
-function freeClear(m,honey,hearts){D.free_honey+=honey;D.free_run[m]++;if(D.free_run[m]>D.free_best[m])D.free_best[m]=D.free_run[m];const wax=J.wax(hearts);D.wax+=wax;rollWeek();D.week_honey+=honey;persist();return[honey,wax]}
+function seekClear(n,honey,hearts){const T=D.seek,k=String(n),old=T.best[k]||0,gain=Math.max(0,honey-old);
+  if(honey>old){T.best[k]=honey;T.hearts_left[k]=hearts}T.fails[k]=0;const wax=J.wax(hearts);D.wax+=wax;rollWeek();D.week_honey+=gain;if(n>=T.level)T.level=n+1;persist();return[gain,wax]}
+function seekFail(n){const k=String(n);D.seek.fails[k]=(D.seek.fails[k]||0)+1;persist();return D.seek.fails[k]}
 function dailyClear(m,honey){const day=J.day(),k=String(day);const rec=D.daily[k]=D.daily[k]||{};if(rec[m]!=null)return[0,0];rec[m]=honey;
   if(D.streak_day!==day){D.streak=D.streak_day===day-1?D.streak+1:1;D.streak_day=day;if(D.streak>=7)D.bees.clockwork=true}
   D.free_honey+=honey;D.wax+=15;rollWeek();D.week_honey+=honey;persist();return[honey,15]}
@@ -363,7 +379,7 @@ const Seek={
 // modules/pour_play.lua
 const Pour={
   BASE:24,
-  new(n,opt,wk){const P=PE.generate(n,opt,wk);if(!P)return null;return{P,n,grid:P.start.map(r=>r.slice()),hearts:3,pours:0,status:'play',locked:{...P.locked}}},
+  new(n,opt,wk){const P=pourGen(n,opt,wk);if(!P)return null;return{P,n,grid:P.start.map(r=>r.slice()),hearts:3,pours:0,status:'play',locked:{...P.locked}}},
   fixed(S,r,i){return S.P.wall[r][i]||!!S.locked[r+','+i]},
   turn(S,r,i){if(S.status!=='play'||Pour.fixed(S,r,i))return false;S.grid[r][i]=1-S.grid[r][i];return true},
   pour(S){if(S.status!=='play')return null;S.pours++;const res=PE.check(S.P,S.grid);
@@ -396,7 +412,7 @@ function toast(t){const e=document.createElement('div');e.className='toast';e.te
 let timers=[];const after=(ms,f)=>{timers.push(setTimeout(f,ms))};const clearTimers=()=>{timers.forEach(clearTimeout);timers=[]};
 const waxChip=()=>'<button class="chip" data-go="shop"><span class="wax"></span>'+fmt(D.wax)+'</button>';
 const jarChip=()=>'<span class="chip"><span class="drop">●</span>'+fmt(jar())+'</span>';
-function nav(on){const t=[['map','⬡','Journey'],['bees','🐝','Bees'],['freeplay','▶','Free Play'],['chambers','♛','Chambers'],['ranks','▮','Ranks']];
+function nav(on){const t=[['map','⬡','Journey'],['bees','🐝','Bees'],['seekgame','⬢','Seek'],['chambers','♛','Chambers'],['ranks','▮','Ranks']];
   return '<nav>'+t.map(x=>'<button data-go="'+x[0]+'" class="'+(x[0]===on?'on':'')+'"><b>'+x[1]+'</b>'+x[2]+'</button>').join('')+'</nav>'}
 function bindGo(){APP.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{sfx('tap');go(b.dataset.go)})}
 
@@ -413,17 +429,19 @@ function startJourney(L){if(gated(L)){go('map');overlay('gate',{w:J.worldOf(L)-1
   const m=J.mode(L);if(m==='boss'){go('boss_intro',{L});return}
   const fails=D.fails[String(L)]||0;
   go('play',{kind:'journey',L,mode:m,n:J.modeLevel(L,m),cap:(m==='seek'?'Seek · ':'Pour · ')+worldLabel(L),title:'Level '+L,helper:fails>=2})}
-function startBoss(L,phase,carry){const m=phase===1?'seek':'pour';go('play',{kind:'journey',L,mode:m,n:J.modeLevel(L,m),boss:phase,carry,cap:'Boss · '+worldLabel(L),title:'Level '+L})}
-function startFree(m){const run=D.free_run[m];const n=J.modeLevel(Math.max(1,D.level),m)+run*2;
-  go('play',{kind:'free',mode:m,n,wk:300+run,cap:'Free Play · '+(m==='seek'?'Seek':'Pour')+' endless',title:'Board '+(run+1)})}
+const bossN=L=>J.modeLevel(L,'pour')+BOSS_STEP;
+function startBoss(L){go('play',{kind:'journey',L,mode:'pour',n:bossN(L),boss:2,cap:'Boss · '+worldLabel(L),title:'Level '+L})}
+// Seek game: its own endless level track, paying honey and wax like the Journey.
+function startSeek(n){const fails=D.seek.fails[String(n)]||0;const lo=Math.floor((n-1)/15)*15+1;
+  go('play',{kind:'seek',mode:'seek',n,N:n,cap:'Seek · levels '+lo+'–'+(lo+14),title:'Seek '+n,helper:fails>=2})}
 function startDaily(m){const day=J.day();go('play',{kind:'daily',mode:m,n:m==='seek'?18:16,wk:5000+day,cap:'Daily · '+new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}),title:m==='seek'?'Daily Seek':'Daily Pour'})}
 function startChamber(n){const m=n%2===1?'seek':'pour';const opt=m==='seek'?HS.chamber(n):PE.chamber(n);
   go('play',{kind:'chamber',chamber:n,mode:m,n:1000+n,opt,wk:weekNo(),hearts:1,no_hints:true,cap:'Royal chamber · '+(m==='seek'?'Seek':'Pour'),title:'Chamber '+n})}
-function replay(a){if(a.kind==='journey'){if(a.boss)startBoss(a.L,1);else startJourney(a.L)}else if(a.kind==='free')startFree(a.mode);else if(a.kind==='daily')startDaily(a.mode);else startChamber(a.chamber)}
-function afterWin(a){if(a.kind==='journey')go('map');else if(a.kind==='free')startFree(a.mode);else if(a.kind==='daily')go('daily');else go('chambers')}
-function upcoming(L){const m=J.mode(L);if(m==='boss')return'Boss · Seek then Pour';
+function replay(a){if(a.kind==='journey'){if(a.boss)startBoss(a.L);else startJourney(a.L)}else if(a.kind==='seek')startSeek(a.N);else if(a.kind==='daily')startDaily(a.mode);else startChamber(a.chamber)}
+function afterWin(a){if(a.kind==='journey')go('map');else if(a.kind==='seek')go('seekgame');else if(a.kind==='daily')go('daily');else go('chambers')}
+function upcoming(L){const m=J.mode(L);if(m==='boss')return'Boss · hard Pour, '+BOSS_POUR_SECONDS+'s clock';
   if(m==='seek'){const p=HS.generate(J.modeLevel(L,'seek'));return'Seek · place '+p.tray.length+' bees'}
-  const p=PE.generate(J.modeLevel(L,'pour'));const n=Object.keys(p.jars).length;return'Pour · fill '+n+(n===1?' jar':' jars')}
+  const p=pourGen(J.modeLevel(L,'pour'));const n=Object.keys(p.jars).length;return'Pour · fill '+n+(n===1?' jar':' jars')}
 
 /* ===== Screens ===== */
 const SCR={};
@@ -475,11 +493,11 @@ function useScout(){const b=D.boosters;if(b.scout>0){b.scout--;persist();return 
   if(D.wax>=60){D.wax-=60;persist();toast('Bought a Scout for 60 wax');return true}toast('No Scouts left. Get more in the Shop.');return false}
 function finishWin(honey,raw,bonus,hearts){const a=G.a;let gain=honey,wax=J.wax(hearts);
   if(a.kind==='journey')[gain,wax]=journeyClear(a.L,honey,hearts);
-  else if(a.kind==='free')[gain,wax]=freeClear(a.mode,honey,hearts);
+  else if(a.kind==='seek')[gain,wax]=seekClear(a.N,honey,hearts);
   else if(a.kind==='daily')[gain,wax]=dailyClear(a.mode,honey);
   else{const jelly=chamberClear(a.chamber);go('win',{a,honey:0,jelly,hearts,raw,bonus,wax:0,gain:0});return}
   go('win',{a,honey,raw,bonus,hearts,wax,gain})}
-function finishFail(found,total){if(G.a.kind==='journey')G.fails=journeyFail(G.a.L);sfx('fail');overlay('fail',{found,total})}
+function finishFail(found,total){if(G.a.kind==='journey')G.fails=journeyFail(G.a.L);else if(G.a.kind==='seek')G.fails=seekFail(G.a.N);sfx('fail');overlay('fail',{found,total})}
 function tutSkip(mode,text){const b=document.createElement('button');b.className='skip';b.textContent='Skip tutorial';b.onclick=()=>{tutEnd(mode);say(text)};APP.querySelector('.scr').appendChild(b)}
 function tutEnd(mode){G.tut=null;D.tut[mode]=true;persist();const s=APP.querySelector('.skip');if(s)s.remove();APP.querySelectorAll('.tutbtn').forEach(e=>e.classList.remove('tutbtn'))}
 
@@ -487,9 +505,9 @@ function tutEnd(mode){G.tut=null;D.tut[mode]=true;persist();const s=APP.querySel
 const SEEK_TIPS=['Each number is the total of the bees touching it. A bee belongs in the glowing cell: tap it.','Numbers cap with gold honey once the bees around them add up. Tap the next glowing cell.','Correct bees in a row build flow: +1, +2, +3 honey. A wrong bee stings and costs a heart.'];
 const SEEK_MSG='Place every bee so each number equals the total of the bees touching it.';
 function seekBuild(a){const S=Seek.new(a.n,a.opt,a.wk);G.S=S;S.hearts=G.maxH;
-  if(a.boss===undefined&&a.helper){Seek.hint(S);S.capped=true}
+  if(a.helper){Seek.hint(S);S.capped=true}
   const look=BEE[D.tray_look]||BEE.meadow;G.look=look.crown?BEE.meadow:look;
-  const extra=a.boss?'<div class="boss-strip"><span style="color:var(--pink)">1 · Seek</span><span style="opacity:.5">→ 2 · Pour</span><span style="color:var(--gold)">+0.1 Pour per bee</span></div>':'';
+  const extra='';
   APP.innerHTML='<div class="scr">'+header(a,extra)+
   '<div class="strip"><div><div class="cap">Bees</div><b id="sb"></b></div><div><div class="cap">Honey</div><b id="sh"></b></div><div style="flex:1.4"><div class="cap">Flow<span id="sfn"></span></div><div class="segs" id="sf"></div></div></div>'+
   '<div class="board" id="bd"><svg id="svg"></svg></div>'+
@@ -506,7 +524,7 @@ function seekBuild(a){const S=Seek.new(a.n,a.opt,a.wk);G.S=S;S.hearts=G.maxH;
   if($('#scout'))$('#scout').onclick=()=>{if(G.busy||S.status!=='play'||G.tut)return;if(!useScout())return;const i=Seek.hint(S);S.capped=true;
     if(i!==null){sfx('pop');say('Scout placed a bee for you. Finish bonus is now ×1.')}seekSel();seekRender();seekAfter()};
   $('#undo').onclick=()=>{if(G.lastSting===undefined||D.boosters.freeze<=0)return;D.boosters.freeze--;persist();S.hearts++;delete S.dead[G.lastSting];S.capped=true;G.lastSting=undefined;$('#undo').style.display='none';setHearts();say('Honey Freeze: sting undone. Finish bonus is now ×1.');seekRender()};
-  if(a.kind==='journey'&&!a.boss&&!D.tut.seek){const order=Object.keys(P.solution).map(Number).filter(i=>!S.placed[i]).sort((x,y)=>x-y);G.tut={order,step:0};tutSkip('seek',SEEK_MSG);seekTutNext()}
+  if(a.kind==='seek'&&!D.tut.seek){const order=Object.keys(P.solution).map(Number).filter(i=>!S.placed[i]).sort((x,y)=>x-y);G.tut={order,step:0};tutSkip('seek',SEEK_MSG);seekTutNext()}
   seekSel();seekRender()}
 function seekSel(){const l=Seek.trayList(G.S);if(!G.sel||!(G.S.tray[G.sel]>0))G.sel=l[0]}
 function seekTutNext(){const T=G.tut;if(!T)return;const t=T.order.find(i=>!G.S.placed[i]);if(t===undefined){tutEnd('seek');return}
@@ -539,21 +557,22 @@ function seekTap(i){const S=G.S;if(G.busy||S.status!=='play'||S.placed[i]||S.dea
   seekSel();if(G.tut&&r==='placed')seekTutNext();seekRender();seekAfter()}
 function seekAfter(){const S=G.S,a=G.a;
   if(S.status==='won'){G.busy=true;say('Comb complete. Every number is capped.');
-    after(900,()=>{if(a.boss===1)startBoss(a.L,2,{hearts:S.hearts,honey:S.raw,bees:S.P.tray.length});else finishWin(S.honey,S.raw,S.bonus,S.hearts)})}
+    after(900,()=>finishWin(S.honey,S.raw,S.bonus,S.hearts))}
   else if(S.status==='lost'){G.busy=true;after(800,()=>finishFail(Object.keys(S.placed).length,S.P.tray.length))}}
 
 /* Pour */
 const REASONS={spoil:'Two colours met in one cell and spoiled.',wall:'Honey ran into sealed wax.',spill:'Honey spilled past the jars.',colour:'A jar got the wrong colour.',count:'A jar didn\'t get the honey it needs.'};
-const POUR_TIPS=['Honey drops from each funnel into the cell below and leaves through that cell\'s gap. Tap the glowing cell to turn its gap.','Good. Each tap swaps the gap between lower-left and lower-right. Turn the next glowing cell.'];
+const POUR_TIPS=['Get the honey into the jar. It flows out of each cell through the cell\'s open side, and the dotted line is its route now. Tap the glowing cell to turn its gap.','The route moved with the gap. Tap the next glowing cell to steer the honey on toward the jar.'];
+const POUR_READY='The dotted route now ends in the jar. Press Pour to send the honey.';
 const POUR_MSG='Tap a cell to turn its gap. A full cell overflows through its gap into the next.';
 function pourBuild(a){const S=Pour.new(a.n,a.opt,a.wk);G.S=S;const P=S.P;
   S.hearts=(a.carry&&a.carry.hearts)||G.maxH;
   if(a.helper){Pour.hint(S);S.capped=true}
   const jars=Object.keys(P.jars).map(Number).sort((x,y)=>x-y);G.jars=jars;
   const mult=1.5+0.1*((a.carry&&a.carry.bees)||0);
-  const extra=a.boss?'<div class="boss-strip"><span style="color:#8A7350">1 · Seek ✓</span><span style="color:var(--pink)">→ 2 · Pour</span><span style="color:var(--gold)">Pour ×'+mult.toFixed(1)+'</span></div>':'';
+  const extra=a.boss?'<div class="boss-strip"><span style="color:var(--pink)">Boss · hard Pour</span><span id="btimer" style="color:var(--cream)">⏱ '+BOSS_POUR_SECONDS+'s</span><span style="color:var(--gold)">Honey ×'+BOSS_MULT+'</span></div>':'';
   APP.innerHTML='<div class="scr">'+header(a,extra)+
-  '<div class="strip"><div style="flex:1.6"><div class="cap">Fill jars</div><b style="font-size:14px">'+jars.slice(0,4).map(k=>'<span style="color:'+COLS[P.jars[k].c]+'">▮</span>×'+P.jars[k].n).join(' ')+'</b></div><div><div class="cap">Honey</div><b><span class="drop">●</span> '+Pour.BASE+'</b></div><div style="flex:1.3"><div class="cap">Finish <span id="fin" style="float:right"></span></div><div class="segs" id="fs"></div></div></div>'+
+  '<div class="strip"><div style="flex:1.6"><div class="cap">Fill jars</div><b style="font-size:'+(jars.length>4?11:14)+'px;white-space:nowrap">'+jars.map(k=>'<span style="color:'+COLS[P.jars[k].c]+'">▮</span>×'+P.jars[k].n).join(' ')+'</b></div><div><div class="cap">Honey</div><b><span class="drop">●</span> '+Pour.BASE+'</b></div><div style="flex:1.3"><div class="cap">Finish <span id="fin" style="float:right"></span></div><div class="segs" id="fs"></div></div></div>'+
   '<div class="board" id="bd"><svg id="svg"></svg></div>'+
   '<div class="msg" id="msg"><i class="badge"></i><span>'+POUR_MSG+'</span></div>'+
   '<div class="row" style="margin-top:10px"><button class="btn" id="pourb" style="flex:1">▶ Pour</button>'+
@@ -571,26 +590,41 @@ function pourBuild(a){const S=Pour.new(a.n,a.opt,a.wk);G.S=S;const P=S.P;
       if(D.boosters.cutter<=0){if(D.wax<90){toast('Wax Cutters are in the Shop');return}D.wax-=90}else D.boosters.cutter--;persist();
       delete S.locked[key];S.capped=true;say('Wax Cutter opened a locked cell. Finish bonus is now ×1.');pourRender()}}
   if(a.kind==='journey'&&!a.boss&&!D.tut.pour){G.tut={step:0};tutSkip('pour',POUR_MSG);pourTutNext()}
+  if(a.boss===2){G.left=BOSS_POUR_SECONDS;after(1000,bossTick)}
   pourRender()}
 function pourTutNext(){const T=G.tut;if(!T)return;const S=G.S,P=S.P;T.step++;const sim=PE.simulate(P,P.solution);
   for(const p of sim.paths)for(let n=0;n<p.path.length-1;n++){const[r,i]=p.path[n];if(!Pour.fixed(S,r,i)&&S.grid[r][i]!==P.solution[r][i]){T.kind='cell';T.key=r+','+i;say(POUR_TIPS[Math.min(T.step,2)-1]);$('#pourb').classList.remove('tutbtn');return}}
-  T.kind='pour';T.key=null;$('#pourb').classList.add('tutbtn');say('That\'s a working route. Press Pour and watch the honey fill the jar.')}
-function pourRender(fill,jarGot,spoil){const S=G.S,P=S.P,R=G.R,cw=G.cw;let s='';
+  T.kind='pour';T.key=null;$('#pourb').classList.add('tutbtn');say(POUR_READY)}
+function pourRender(fill,jarGot,spoil){const S=G.S,P=S.P,R=G.R,cw=G.cw;let s='',walls='',marks='';
   P.potPos.forEach((p,k)=>{const x=G.cx(0)(p),c=COLS[P.potCol[k]];s+='<path d="M'+(x-15)+' 2 L'+(x+15)+' 2 L'+(x+4)+' 20 L'+(x+4)+' 28 L'+(x-4)+' 28 L'+(x-4)+' 20Z" fill="'+c+'"/>'});
   for(let r=0;r<P.rows;r++)for(let i=0;i<P.top+r;i++){const x=G.cx(r)(i),y=G.cy(r),key=r+','+i;
     if(P.wall[r][i]){s+='<polygon points="'+hexPts(x,y,R-1)+'" fill="#C9862A"/><polygon points="'+hexPts(x,y,R*.55)+'" fill="none" stroke="#8A5A2B" stroke-width="2"/>';continue}
     const locked=S.locked[key];let f='#FFF1D0';if(fill&&fill[key])f=fill[key];if(G.glow===key)f='#F5B21B';
-    // walls: all six edges except the open gap (vertices start at the top and go clockwise: edge 2 is lower-right, edge 3 lower-left)
-    const v=[];for(let k=0;k<6;k++){const an=Math.PI/180*(60*k-90);v.push([x+(R-1)*Math.cos(an),y+(R-1)*Math.sin(an)])}
-    const open=S.grid[r][i]===0?3:2;let d='';for(let k=0;k<6;k++){if(k===open)continue;const A=v[k],B=v[(k+1)%6];d+='M'+A[0].toFixed(1)+' '+A[1].toFixed(1)+'L'+B[0].toFixed(1)+' '+B[1].toFixed(1)}
-    s+='<g data-k="'+key+'" style="cursor:pointer"><polygon points="'+hexPts(x,y,R-1)+'" fill="'+(spoil===key?'#0B0703':f)+'"/><path d="'+d+'" stroke="'+(locked?'#5A3A16':'#A86A34')+'" stroke-width="'+(R*.16)+'" stroke-linecap="round" fill="none"/>'+
-    (locked?'<text x="'+x+'" y="'+(y+R*.28)+'" text-anchor="middle" font-size="'+(R*.75)+'" pointer-events="none">🔒</text>':'')+'</g>';
-    if(G.tut&&G.tut.kind==='cell'&&G.tut.key===key)s+='<polygon class="tut" points="'+hexPts(x,y,R*1.15)+'" fill="none" stroke="#F5B21B" stroke-width="4" pointer-events="none"/>'}
+    // Each cell is a chute: open at the top (honey can arrive from either cell above), walled on its left and
+    // right sides, and open at only one of its two lower edges, where the honey leaves. The other lower edge is
+    // the chute's floor. Cells are filled edge to edge with only a faint outline, so open sides read as openings, and the thin walls
+    // of neighbouring cells line up into one comb. Vertices start at the top and go clockwise, so edge k runs
+    // from vertex k to k+1: 0 upper-right, 1 right, 2 lower-right, 3 lower-left, 4 left, 5 upper-left.
+    const v=[];for(let k=0;k<6;k++){const an=Math.PI/180*(60*k-90);v.push([x+R*Math.cos(an),y+R*Math.sin(an)])}
+    const open=S.grid[r][i]===0?3:2,floor=open===3?2:3,wc=locked?'#5A3A16':'#A86A34',inner=spoil===key?'#0B0703':f;
+    const seg=k=>'M'+v[k][0].toFixed(1)+' '+v[k][1].toFixed(1)+'L'+v[(k+1)%6][0].toFixed(1)+' '+v[(k+1)%6][1].toFixed(1);
+    // side walls thin, the sloping floor a little bolder, so each cell reads as a ramp toward its open side
+    walls+='<path d="'+seg(1)+seg(4)+'" stroke="'+wc+'" stroke-width="'+Math.max(2,R*.07).toFixed(1)+'" stroke-linecap="round" fill="none" pointer-events="none"/>'+
+      '<path d="'+seg(floor)+'" stroke="'+wc+'" stroke-width="'+Math.max(3,R*.13).toFixed(1)+'" stroke-linecap="round" fill="none" pointer-events="none"/>';
+    s+='<g data-k="'+key+'" style="cursor:pointer"><polygon points="'+hexPts(x,y,R+.6)+'" fill="'+inner+'"/><polygon points="'+hexPts(x,y,R)+'" fill="none" stroke="#A86A34" stroke-opacity=".22" stroke-width="1"/>'+(locked?'<text x="'+x+'" y="'+(y+R*.28)+'" text-anchor="middle" font-size="'+(R*.75)+'" pointer-events="none">🔒</text>':'')+'</g>';
+    if(G.tut&&G.tut.kind==='cell'&&G.tut.key===key)marks+='<polygon class="tut" points="'+hexPts(x,y,R*1.15)+'" fill="none" stroke="#F5B21B" stroke-width="4" pointer-events="none"/>'}
+  s+=walls+marks;
   const jy=G.cy(P.rows-1)+R+14,jw=Math.min(42,cw*.9),jh=Math.min(54,cw*1.2);
   G.jars.forEach(k=>{const J0=P.jars[k],x=G.cx(P.rows)(k),got=jarGot?(jarGot[k]||0):0,c=COLS[J0.c],fh=(jh-8)*Math.min(1,got/J0.n);
     s+='<rect x="'+(x-jw/2)+'" y="'+jy+'" width="'+jw+'" height="'+jh+'" rx="8" fill="#2A1C0C" stroke="#FFF4DA" stroke-width="2.5"/>'+
     '<rect x="'+(x-jw/2+4)+'" y="'+(jy+jh-4-fh)+'" width="'+(jw-8)+'" height="'+fh+'" rx="5" fill="'+c+'"/>'+
     '<rect x="'+(x-15)+'" y="'+(jy+jh+5)+'" width="30" height="17" rx="8" fill="'+c+'"/><text x="'+x+'" y="'+(jy+jh+17.5)+'" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1C1408">'+got+'/'+J0.n+'</text>'});
+  // tutorial: dotted preview of where each stream goes with the gaps as they are now
+  if(G.tut&&!fill){const sim=PE.simulate(P,S.grid);sim.paths.forEach(pp=>{const c=COLS[pp.c];const pts=[[G.cx(0)(pp.path[0][1]),26]];
+    pp.path.forEach(([r,i])=>{if(r<P.rows)pts.push([G.cx(r)(i),G.cy(r)])});const land=pp.land,J0=P.jars[land],ok=J0&&J0.c===pp.c,ex=G.cx(P.rows)(land),ey=J0?jy+jh*.5:G.cy(P.rows-1)+R+18;pts.push([ex,ey]);
+    const d='M'+pts.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join('L');
+    s+='<path d="'+d+'" fill="none" stroke="#1C1408" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" opacity=".55" pointer-events="none"/><path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="3.5" stroke-dasharray="2 7" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>'+
+      '<circle cx="'+ex+'" cy="'+ey+'" r="11" fill="'+(ok?'#4E8F4A':'#F2545B')+'" pointer-events="none"/><text x="'+ex+'" y="'+(ey+4.5)+'" text-anchor="middle" font-size="13" font-weight="900" fill="#fff" pointer-events="none">'+(ok?'✓':'✕')+'</text>'})}
   $('#svg').innerHTML=s;G.jy=jy;
   const b=S.capped?1:J.bonus(S.hearts);$('#fin').textContent='×'+b;$('#fs').innerHTML=[1,2,3].map(k=>'<i class="'+(S.hearts>=k?'on':'')+'"></i>').join('');
   if($('#scn')){$('#scn').textContent=D.boosters.scout;$('#ctn').textContent=D.boosters.cutter}}
@@ -599,6 +633,14 @@ function pourTap(r,i){const S=G.S;if(G.busy)return;const key=r+','+i;G.glow=null
   if(Pour.turn(S,r,i)){sfx('turn');if(G.tut)pourTutNext();else say(POUR_MSG)}
   else if(S.locked[key])say('Locked cell. A Wax Cutter can open it.',true);
   pourRender()}
+// Boss phase 2 is against the clock: when time runs out the honey pours by itself, with the gaps as they are.
+// A failed pour costs a heart as usual and the clock starts again. Paused while an overlay is open or honey is flowing.
+const BOSS_POUR_SECONDS=60,BOSS_MULT=1.5,BOSS_STEP=3; // clock, honey multiplier, how many Pour levels harder the boss board is
+function bossTick(){if(!G||G.a.boss!==2||G.S.status!=='play')return;
+  if(!G.busy&&!$('#ov')){G.left--;const t=$('#btimer');if(t){t.textContent='⏱ '+Math.max(0,G.left)+'s';t.style.color=G.left<=10?'var(--red)':'var(--cream)'}
+    if(G.left<=10&&G.left>0)sfx('tap');
+    if(G.left<=0){say('Time\'s up: the honey pours now.',true);pourDo();G.left=BOSS_POUR_SECONDS}}
+  after(1000,bossTick)}
 function pourDo(){const S=G.S,a=G.a;if(G.busy||S.status!=='play')return;
   if(G.tut&&G.tut.kind!=='pour'){say('Turn the glowing cell first.');return}if(G.tut)tutEnd('pour');
   sfx('pour');G.busy=true;G.glow=null;const res=Pour.pour(S);say('Pouring…');
@@ -610,35 +652,33 @@ function pourDo(){const S=G.S,a=G.a;if(G.busy||S.status!=='play')return;
   if(sp)after(longest,()=>pourRender(fill,got,sp.r+','+sp.i));
   after(longest+250,()=>{
     if(res.ok){say('Every jar is full. Bees are capping the jars.');
-      after(700,()=>{if(a.boss===2){const c=a.carry||{},mult=1.5+0.1*(c.bees||0),raw=(c.honey||0)+Pour.BASE,b=J.bonus(S.hearts);
-        finishWin(Math.floor(raw*b*mult/1.5+.5),raw,b*mult/1.5,S.hearts)}else finishWin(res.honey,S.raw,S.bonus,S.hearts)})}
+      after(700,()=>{if(a.boss===2){const b=S.capped?1:J.bonus(S.hearts);finishWin(Math.floor(Pour.BASE*b*BOSS_MULT+.5),Pour.BASE,b*BOSS_MULT,S.hearts)}else finishWin(res.honey,S.raw,S.bonus,S.hearts)})}
     else{sfx('sting');say(REASONS[res.why]||'That pour didn\'t work.',true);setHearts();$('#bd').classList.remove('shake');void $('#bd').offsetWidth;$('#bd').classList.add('shake');
       if(S.status==='lost')after(800,()=>{let full=0;G.jars.forEach(k=>{if((got[k]||0)>=S.P.jars[k].n)full++});finishFail(full,G.jars.length)});
-      else after(1100,()=>{G.busy=false;pourRender()})}})}
+      else after(1100,()=>{G.busy=false;pourRender();if(a.boss===2){G.left=BOSS_POUR_SECONDS;const t=$('#btimer');if(t){t.textContent='⏱ '+G.left+'s';t.style.color='var(--cream)'}}})}})}
 
 /* ----- Boss intro ----- */
 SCR.boss_intro={dark:true,build(a){const L=a.L,w=J.worldOf(L);
   const names=['The Sunflower Test','The Clover Crown','The Orchard Trial','The Lavender Labyrinth'];
-  const sp=HS.generate(J.modeLevel(L,'seek')),pp=PE.generate(J.modeLevel(L,'pour'));
+  const pp=pourGen(bossN(L));
   APP.innerHTML='<div class="scr"><button class="pz ico" data-go="map" style="background:rgba(255,244,218,.08);color:var(--cream)">✕</button>'+
   '<div class="c mt2" style="font-size:80px;line-height:1">🌻</div><div class="cap c mt">Boss · Level '+L+'</div><h1 class="c" style="font-size:30px">'+names[(w-1)%4]+'</h1>'+
-  '<p class="c" style="opacity:.75">Two puzzles back to back on one set of hearts. Clear both to collect the nectar.</p>'+
-  '<div class="row mt2">'+[['Phase 1','Seek',sp.cells.length+'-cell comb, '+sp.tray.length+' bees','var(--gold)'],['Phase 2','Pour',pp.potPos.length+' funnels, '+Object.keys(pp.jars).length+' jars','var(--pink)']].map(c=>
-    '<div class="sp brk" style="padding:12px 14px"><div class="cap" style="color:#B4A47E">'+c[0]+' <span style="color:'+c[3]+'">●</span></div><div class="title" style="font-size:24px">'+c[1]+'</div><div class="note">'+c[2]+'</div></div>').join('')+'</div>'+
-  '<div class="brk mt"><div><span>Hearts</span>'+heartsHTML(3,3)+'</div><div><span>Honey bonus</span><span>×1.5, +0.1 on Pour per bee found</span></div><div><span>Your best</span><span>'+(D.best[String(L)]??'–')+'</span></div></div>'+
-  '<button class="btn mt2" id="go">Start boss</button></div>';bindGo();$('#go').onclick=()=>{sfx('tap');startBoss(L,1)}}};
+  '<p class="c" style="opacity:.75">A harder Pour board against the clock. When time runs out, the honey pours by itself.</p>'+
+  '<div class="brk mt2" style="padding:12px 14px"><div class="cap" style="color:#B4A47E">Hard Pour <span style="color:var(--pink)">●</span></div><div class="title" style="font-size:24px">'+pp.rows+' rows · '+pp.potPos.length+' funnels · '+Object.keys(pp.jars).length+' jars</div></div>'+
+  '<div class="brk mt"><div><span>Hearts</span>'+heartsHTML(3,3)+'</div><div><span>Pour clock</span><span>'+BOSS_POUR_SECONDS+'s, then it pours itself</span></div><div><span>Honey bonus</span><span>×'+BOSS_MULT+' on top of the finish bonus</span></div><div><span>Your best</span><span>'+(D.best[String(L)]??'–')+'</span></div></div>'+
+  '<button class="btn mt2" id="go">Start boss</button></div>';bindGo();$('#go').onclick=()=>{sfx('tap');startBoss(L)}}};
 
 /* ----- Level clear ----- */
 SCR.win={dark:true,build(o){const a=o.a;sfx('win');const mode=a.boss?'Boss':a.mode==='seek'?'Seek':'Pour';
-  const title=a.kind==='chamber'?'Chamber cleared':(a.mode==='seek'&&!a.boss)?'Comb complete':'Nectar delivered';
+  const title=a.kind==='chamber'?'Chamber cleared':a.mode==='seek'?'Comb complete':'Nectar delivered';
   const rows=a.kind==='chamber'?[['Royal jelly','+'+o.jelly,1],['Counts on','Weekly leaderboard']]:
-    [[a.mode==='seek'&&!a.boss?'Flow honey':a.boss?'Seek flow + Pour reward':'Clear reward',o.raw||0],['Finish bonus · '+o.hearts+(o.hearts===1?' heart':' hearts')+' left','×'+(+(o.bonus||1).toFixed(2))],['Honey earned','+'+o.honey,1],['Wax earned','+'+o.wax]];
-  let gate='';if(a.kind==='journey'){const w=J.worldOf(a.L),j=jar(),g=J.gate(w);gate='<div class="row mt" style="font-size:12.5px;font-weight:800"><span>'+J.worldName(w+1)+' hive · '+fmt(Math.min(j,g))+' / '+fmt(g)+'</span><span class="sp"></span><span style="color:var(--gold)">'+(j>=g?'Open':fmt(g-j)+' to go')+'</span></div><div class="bar" style="margin-top:6px"><i style="width:'+Math.min(100,j/g*100)+'%"></i></div>'}
+    [[a.mode==='seek'?'Flow honey':a.boss?'Boss reward':'Clear reward',o.raw||0],['Finish bonus · '+o.hearts+(o.hearts===1?' heart':' hearts')+' left','×'+(+(o.bonus||1).toFixed(2))],['Honey earned','+'+o.honey,1],['Wax earned','+'+o.wax]];
+  let gate='';if(a.kind==='journey'||a.kind==='seek'){const w=a.kind==='journey'?J.worldOf(a.L):J.worldOf(D.level),j=jar(),g=J.gate(w);gate='<div class="row mt" style="font-size:12.5px;font-weight:800"><span>'+J.worldName(w+1)+' hive · '+fmt(Math.min(j,g))+' / '+fmt(g)+'</span><span class="sp"></span><span style="color:var(--gold)">'+(j>=g?'Open':fmt(g-j)+' to go')+'</span></div><div class="bar" style="margin-top:6px"><i style="width:'+Math.min(100,j/g*100)+'%"></i></div>'}
   APP.innerHTML='<div class="scr" style="padding-bottom:24px"><div class="cap c">'+(a.kind==='journey'?'Level '+a.L:a.title)+' · '+mode+'</div><h1 class="c" style="font-size:30px">'+title+'</h1><div class="c">'+heartsHTML(o.hearts,a.hearts||3)+'</div>'+
   '<div class="c" style="margin:16px auto;width:150px;height:170px;border:4px solid var(--cream);border-radius:28px;position:relative;overflow:hidden;background:#2A1C0C"><div style="position:absolute;bottom:0;left:0;right:0;height:75%;background:var(--gold)"></div><div class="title" style="position:relative;top:60px;font-size:38px;color:var(--ink)">+'+(a.kind==='chamber'?o.jelly:o.honey)+'</div></div>'+
   '<div class="brk">'+rows.map(r=>'<div><span style="'+(r[2]?'font-weight:800':'opacity:.75')+'">'+r[0]+'</span>'+(r[0]==='Wax earned'?'<span class="row"><span class="wax"></span><b id="waxv" style="color:var(--cream)">'+r[1]+'</b><button class="btn sm" id="dbl" style="min-height:26px;padding:0 10px">2×</button></span>':'<b'+(r[2]?'':' style="color:var(--cream)"')+'>'+r[1]+'</b>')+'</div>').join('')+'</div>'+
-  (o.gain<o.honey&&a.kind==='journey'?'<p class="note c">Your best here was higher, so only the improvement (+'+o.gain+') goes in the jar.</p>':'')+
-  gate+(a.kind!=='free'?'<p class="note">Weekly hive score: '+fmt(D.week_honey+D.jelly)+'</p>':'')+
+  (o.gain<o.honey&&(a.kind==='journey'||a.kind==='seek')?'<p class="note c">Your best here was higher, so only the improvement (+'+o.gain+') goes in the jar.</p>':'')+
+  gate+'<p class="note">Weekly hive score: '+fmt(D.week_honey+D.jelly)+'</p>'+
   '<button class="btn mt" id="cont">Continue</button><div class="row mt"><button class="btn gho sp" id="rep">↻ Replay</button><button class="btn gho sp" data-go="ranks">▮ Ranks</button></div></div>';
   bindGo();$('#cont').onclick=()=>{sfx('tap');afterWin(a)};$('#rep').onclick=()=>replay(a);
   const dbl=$('#dbl');if(dbl)dbl.onclick=()=>{if(o.doubled||!o.wax)return;o.doubled=true;D.wax+=o.wax;persist();sfx('coin');$('#waxv').textContent='+'+o.wax*2;dbl.disabled=true;toast('Wax doubled (the game shows a rewarded video here)')}}};
@@ -659,14 +699,18 @@ SCR.chambers={build(){const lvl=D.level;
     return'<div class="card row" style="'+(open?(cl?'':'border:2px solid var(--lilac)'):'background:#F4EFE1;color:#A89B7A')+'"><div style="font-size:24px">♛</div><div class="sp"><div class="title" style="font-size:17px">Chamber '+n+' <span style="font-size:9.5px;color:'+(m==='Seek'?'var(--deep)':'var(--pink)')+'">'+m.toUpperCase()+'</span></div><div class="note">'+(cl?'+'+jelly+' jelly · opened at level '+opens:open?'Worth '+jelly+' jelly · ends Monday':'Worth '+jelly+' jelly · opens at level '+opens)+'</div></div>'+
     (cl?'<b style="color:var(--green);font-size:12px">✓ Cleared</b>':open?'<button class="btn lilac sm" data-c="'+n+'">Enter</button>':'🔒')+'</div>'}).join('')+'</div>'+nav('chambers');
   bindGo();APP.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>startChamber(+b.dataset.c))}};
-SCR.freeplay={build(){
-  APP.innerHTML='<div class="scr"><div class="top">'+jarChip()+waxChip()+'</div><div class="cap">Endless · any time</div><h1 style="font-size:28px">Free Play</h1>'+
-  [['seek','Seek endless','Boards keep coming and slowly get harder.','boards','🐝'],['pour','Pour endless','One comb after another, more funnels each time.','combs','⏷']].map(m=>
-    '<button class="card row" data-f="'+m[0]+'" style="width:100%;text-align:left;font-weight:400"><div style="font-size:30px">'+m[4]+'</div><div class="sp"><div class="title" style="font-size:18px">'+m[1]+'</div><div class="note">'+m[2]+'</div><div class="note" style="margin-top:4px">Best: '+D.free_best[m[0]]+' '+m[3]+' in a row</div></div>›</button>').join('')+
-  '<div class="cap mt2" style="color:var(--muted)">Difficulty</div><div class="row mt" style="background:#fff;border-radius:14px;padding:4px">'+['Relaxed','Standard','Expert'].map(d=>'<button class="sp" data-diff style="background:'+(d==='Standard'?'var(--meadow)':'none')+';padding:8px;font-size:13px">'+d+'</button>').join('')+'</div>'+
-  '<button class="card row mt" data-go="daily" style="width:100%;background:var(--ink);color:#fff;text-align:left"><span>📅</span><span class="sp">Daily puzzles</span>›</button>'+
-  '<p class="note c">Free Play honey fills your jar, so it still helps open the next world.</p></div>'+nav('freeplay');
-  bindGo();APP.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>startFree(b.dataset.f));APP.querySelectorAll('[data-diff]').forEach(b=>b.onclick=()=>toast('Prototype: difficulty follows your journey level'))}};
+SCR.seekgame={build(a){const T=D.seek,cur=T.level,blk=(a&&a.blk)||Math.floor((cur-1)/15),lo=blk*15+1;
+  let cells='';for(let n=lo;n<lo+15;n++){const b=T.best[String(n)],open=n<=cur;
+    cells+='<button class="node seek'+(b!==undefined?' done':'')+(n===cur?' cur':'')+'" data-n="'+n+'" style="position:relative;margin:0 auto;left:auto;top:auto">'+n+(b!==undefined?'<small>'+b+'</small>':open?'':'<em>🔒</em>')+'</button>'}
+  const p=HS.generate(cur);
+  APP.innerHTML='<div class="scr"><div class="top">'+jarChip()+waxChip()+'</div><div class="cap">Calm deduction · its own levels</div><h1 style="font-size:28px">Seek</h1>'+
+  '<div class="card note">Place bees from the tray so every number equals the total of the bees touching it. Seek levels fill the same honey jar, pay the same wax, and use the same boosters as the Journey.</div>'+
+  '<div class="row mt2"><button class="btn white sm" id="prevb" style="box-shadow:none" '+(blk?'':'disabled')+'>◀</button><b class="sp c">Levels '+lo+'–'+(lo+14)+'</b><button class="btn white sm" id="nextb" style="box-shadow:none" '+(lo+15<=cur?'':'disabled')+'>▶</button></div>'+
+  '<div class="grid5 mt" style="row-gap:14px">'+cells+'</div>'+
+  '<button class="btn mt2" id="playseek">Play Seek level '+cur+'</button><div class="c note" style="margin-top:6px">'+p.cells.length+'-cell comb · place '+p.tray.length+' bees</div></div>'+nav('seekgame');
+  bindGo();$('#playseek').onclick=()=>{sfx('tap');startSeek(cur)};
+  $('#prevb').onclick=()=>go('seekgame',{blk:blk-1});$('#nextb').onclick=()=>go('seekgame',{blk:blk+1});
+  APP.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const n=+b.dataset.n;if(n<=cur)startSeek(n);else toast('Clear Seek level '+cur+' first.')})}};
 SCR.ranks={build(){
   APP.innerHTML='<div class="scr"><div class="top">'+jarChip()+'</div><div class="cap">Week '+weekNo()+' · Resets Monday</div><h1 style="font-size:28px">Weekly Hive</h1>'+
   '<div class="card c"><div class="note">Your weekly hive score</div><div class="title" style="font-size:40px">'+fmt(D.week_honey+D.jelly)+'</div><div class="note">'+fmt(D.week_honey)+' honey + '+fmt(D.jelly)+' royal jelly</div></div>'+
@@ -674,7 +718,7 @@ SCR.ranks={build(){
 SCR.shop={build(a){const today=J.day();
   APP.innerHTML='<div class="scr">'+back(a&&a.back)+waxChip()+'</div><div class="cap">Wax, boosters and bundles</div><h1 style="font-size:28px">Shop</h1>'+
   '<div class="card row" style="background:var(--ink);color:#fff"><span style="font-size:22px">❄</span><div class="sp"><b>Free booster today</b><div style="font-size:11px;opacity:.7">+1 Honey Freeze (the game shows a short video)</div></div><button class="btn sm" id="free" '+(D.free_booster_day===today?'disabled':'')+'>'+(D.free_booster_day===today?'Done':'Claim')+'</button></div>'+
-  '<div class="cap mt2" style="color:var(--muted)">Boosters · Journey and Free Play</div>'+
+  '<div class="cap mt2" style="color:var(--muted)">Boosters · Journey and Seek</div>'+
   [['scout','Scout','Places a bee or sets a stream',60,'💡'],['freeze','Honey Freeze','Undoes the last sting',90,'❄'],['cutter','Wax Cutter','Opens one locked cell',90,'✂']].map(b=>
     '<div class="card row"><span style="font-size:22px">'+b[4]+'</span><div class="sp"><b>'+b[1]+'</b> <span class="note">×'+D.boosters[b[0]]+'</span><div class="note">'+b[2]+'</div></div><button class="btn sm" data-b="'+b[0]+'" data-p="'+b[3]+'" style="background:#FCE7B0;box-shadow:none"><span class="wax"></span> '+b[3]+'</button></div>').join('')+
   '<div class="cap mt2" style="color:var(--muted)">Bundles and wax packs</div><div class="card note">Starter pack ($1.99), Remove Ads ($4.99, with the Golden Mason Bee) and wax packs (300 / 1,000 / 2,500) are real-money store purchases, so they are off in this demo.</div>'+
@@ -726,23 +770,23 @@ OV.pause=()=>{const S=G.S,a=G.a;return'<div class="cap c">'+a.mode+' · '+a.titl
   '<button class="btn mt2" id="o-res">▶ Resume</button><button class="btn gho mt" id="o-rst">↻ Restart level · free</button><button class="btn gho mt" id="o-how">💡 How to play</button><button class="btn gho mt" id="o-set">⚙ Sound '+(D.settings.sound?'on':'off')+'</button>'+
   '<button class="btn gho mt" id="o-quit" style="color:var(--red);border:0">Quit to map</button><p class="note c">Quitting ends this try. Honey from it is lost; your best result stays.</p>'};
 OV.pause_bind=()=>{$('#o-res').onclick=closeOv;$('#o-rst').onclick=()=>replay(G.a);$('#o-how').onclick=()=>overlay('howto',{});$('#o-set').onclick=()=>{D.settings.sound=!D.settings.sound;persist();overlay('pause',{})};
-  $('#o-quit').onclick=()=>{const k=G.a.kind;go(k==='journey'?'map':k==='free'?'freeplay':k==='daily'?'daily':'chambers')}};
+  $('#o-quit').onclick=()=>{const k=G.a.kind;go(k==='journey'?'map':k==='seek'?'seekgame':k==='daily'?'daily':'chambers')}};
 OV.howto=()=>'<h2 style="text-align:left">How to play</h2>'+[['Seek','var(--gold)','Tap a bee in the tray, then tap an open cell. Every number shows the total of the bees touching it. When the bees around a number add up, it caps with honey. A wrong bee stings and costs a heart. Correct bees in a row build flow: +1, +2, +3 honey…'],['Pour','var(--pink)','Each cell has one gap, lower-left or lower-right. Tap a cell to turn it. Honey from each funnel fills a cell and overflows through its gap into the next row. Fill every jar with its own colour and count, and never let two colours share a cell. Plan, then press Pour: a failed pour costs a heart.'],['Hearts and honey','var(--red)','You have 3 hearts per level. Finish with 3 hearts for ×2 honey, 2 for ×1.5. Restarting is always free. Boosters and extra hearts make the finish bonus ×1.']].map(b=>'<div class="cap mt2" style="color:'+b[1]+'">'+b[0]+'</div><p style="opacity:.85;font-size:14px">'+b[2]+'</p>').join('')+'<button class="btn mt2" id="o-x">Got it</button>';
 OV.howto_bind=()=>{$('#o-x').onclick=()=>overlay('pause',{})};
 OV.fail=o=>{const a=G.a;return'<div class="c" style="font-size:26px">'+heartsHTML(0,G.maxH)+'</div><div class="cap c mt">'+a.title+'</div><h2>Out of hearts</h2><p class="c" style="opacity:.75">'+(a.mode==='seek'?'You found '+o.found+' of '+o.total+' bees.':'You filled '+o.found+' of '+o.total+' jars.')+' Restarting is free and keeps this board.</p>'+
-  (a.kind==='journey'&&(G.fails||0)>=2?'<div class="brk mt row" style="padding:14px;border:1px solid rgba(245,178,27,.4)"><div style="font-size:28px">🐝</div><div><div class="cap">Helper bee unlocked</div><div style="font-size:12.5px">Second miss on this level. Next try starts with one '+(a.mode==='seek'?'bee already placed':'cell already set')+' for you.</div></div></div>':'')+
+  ((a.kind==='journey'||a.kind==='seek')&&(G.fails||0)>=2?'<div class="brk mt row" style="padding:14px;border:1px solid rgba(245,178,27,.4)"><div style="font-size:28px">🐝</div><div><div class="cap">Helper bee unlocked</div><div style="font-size:12.5px">Second miss on this level. Next try starts with one '+(a.mode==='seek'?'bee already placed':'cell already set')+' for you.</div></div></div>':'')+
   (a.kind!=='chamber'?'<button class="btn mt2" id="o-try">Try again</button>'+(G.extra?'':'<button class="btn gho mt" id="o-heart">Keep going: +1 heart<small>The game shows a short video here · honey bonus becomes ×1</small></button>'):'<p class="c note mt2">Chambers have one heart and no hints. The board stays until Monday.</p><button class="btn" id="o-try">Try again</button>')+
   '<button class="btn gho mt" id="o-map" style="border:0">Back to map</button>'};
-OV.fail_bind=()=>{$('#o-try').onclick=()=>replay(G.a);$('#o-map').onclick=()=>go(G.a.kind==='chamber'?'chambers':'map');
-  const h=$('#o-heart');if(h)h.onclick=()=>{const S=G.S;G.extra=true;S.hearts=1;S.status='play';S.capped=true;G.busy=false;closeOv();setHearts();if(G.a.mode==='pour')pourRender();else seekRender()}};
+OV.fail_bind=()=>{$('#o-try').onclick=()=>replay(G.a);$('#o-map').onclick=()=>go(G.a.kind==='chamber'?'chambers':G.a.kind==='seek'?'seekgame':'map');
+  const h=$('#o-heart');if(h)h.onclick=()=>{const S=G.S;G.extra=true;S.hearts=1;S.status='play';S.capped=true;G.busy=false;closeOv();if(G.a.boss===2){G.left=BOSS_POUR_SECONDS;after(1000,bossTick)}setHearts();if(G.a.mode==='pour')pourRender();else seekRender()}};
 OV.gate=o=>{const w=o.w,j=jar(),g=J.gate(w);const list=[];for(let L=(w-1)*15+1;L<=w*15;L++){const h=D.hearts_left[String(L)];if(h!==undefined&&h<3&&J.mode(L)!=='boss')list.push({L,h})}
   list.sort((a,b)=>a.h-b.h||b.L-a.L);
   return'<div class="in"><div class="row"><span style="font-size:40px">🏠</span><div><div class="cap">World '+(w+1)+' gate</div><div class="title" style="font-size:22px">'+J.worldName(w+1)+(j>=g?' is open':' is sealed')+'</div></div></div>'+
   '<div class="row mt"><b>'+fmt(Math.min(j,g))+' of '+fmt(g)+' honey</b><span class="sp"></span><b style="color:var(--deep)">'+(j>=g?'Open':fmt(g-j)+' to go')+'</b></div><div class="bar mt"><i style="width:'+Math.min(100,j/g*100)+'%"></i></div>'+
   '<p class="note">Worlds open on your best results. Replay a level to beat your best; only the improvement goes into the jar.</p><div class="cap" style="color:var(--muted)">Most honey to gain</div>'+
-  (list.length?list.slice(0,3).map(e=>'<div class="card row"><div class="sp"><b>Level '+e.L+' · '+J.mode(e.L).replace(/^./,c=>c.toUpperCase())+'</b><div class="note">Finished with '+e.h+(e.h===1?' heart':' hearts')+' · 3 hearts doubles the bonus</div></div><button class="btn sm" data-r="'+e.L+'">Replay</button></div>').join(''):'<p class="note">Every level here was finished with 3 hearts. Free Play honey fills the jar too.</p>')+
-  '<button class="btn white mt" id="o-fp">Free Play honey also fills the jar</button><button class="btn white mt" id="o-x" style="box-shadow:none">Close</button></div>'};
-OV.gate_bind=()=>{$('#o-fp').onclick=()=>go('freeplay');$('#o-x').onclick=closeOv;document.querySelectorAll('#ov [data-r]').forEach(b=>b.onclick=()=>startJourney(+b.dataset.r))};
+  (list.length?list.slice(0,3).map(e=>'<div class="card row"><div class="sp"><b>Level '+e.L+' · '+J.mode(e.L).replace(/^./,c=>c.toUpperCase())+'</b><div class="note">Finished with '+e.h+(e.h===1?' heart':' hearts')+' · 3 hearts doubles the bonus</div></div><button class="btn sm" data-r="'+e.L+'">Replay</button></div>').join(''):'<p class="note">Every level here was finished with 3 hearts. Seek honey fills the jar too.</p>')+
+  '<button class="btn white mt" id="o-fp">Seek honey also fills the jar</button><button class="btn white mt" id="o-x" style="box-shadow:none">Close</button></div>'};
+OV.gate_bind=()=>{$('#o-fp').onclick=()=>go('seekgame');$('#o-x').onclick=closeOv;document.querySelectorAll('#ov [data-r]').forEach(b=>b.onclick=()=>startJourney(+b.dataset.r))};
 
 go(D.started?'map':'splash');
 </script>
