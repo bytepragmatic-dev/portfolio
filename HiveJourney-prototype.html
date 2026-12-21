@@ -118,6 +118,14 @@ nav button.on b{background:#FCE7B0;border-radius:10px;padding:0 10px}
 .sw{width:46px;height:28px;border-radius:99px;background:#D7CCB0;position:relative;flex:none}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
 .sw.on{background:var(--green)}.sw.on::after{left:21px}
+.stars{color:var(--gold);letter-spacing:1px;font-size:11px;line-height:1}.stars i{font-style:normal;color:#C9BE9E}.dark .stars i{color:#4A3A20}
+.goal{position:absolute;left:18px;right:18px;top:150px;z-index:6;background:#FFFDF6;color:var(--ink);border-radius:28px;padding:20px 18px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5);animation:goalin .35s cubic-bezier(.2,1.4,.4,1)}
+@keyframes goalin{from{transform:scale(.6);opacity:0}}
+.goal .jars{display:flex;justify-content:center;gap:14px;margin:12px 0 6px}
+@keyframes pop{0%{transform:scale(0) rotate(-30deg)}70%{transform:scale(1.25)}100%{transform:scale(1)}}
+.bigstars{font-size:46px;letter-spacing:6px;line-height:1;margin:6px 0}.bigstars span{display:inline-block;animation:pop .45s both}.bigstars i{font-style:normal;color:#4A3A20}
+@keyframes fall{from{transform:translateY(-40px) rotate(0)}to{transform:translateY(110vh) rotate(540deg)}}
+.confetti{position:absolute;top:0;width:9px;height:12px;border-radius:3px;pointer-events:none;animation:fall linear forwards;z-index:7}
 .demo-tag{display:inline-block;font-size:9.5px;font-weight:800;letter-spacing:.06em;background:var(--ink);color:var(--gold);border-radius:6px;padding:2px 6px;vertical-align:middle}
 </style>
 </head>
@@ -276,19 +284,67 @@ return{generate,params,chamber,check,simulate,allowed,W};
 /* ===== Rules, ported from the Defold build ===== */
 const $=s=>document.querySelector(s);
 const APP=document.getElementById('app'),PHONE=document.getElementById('phone');
-const COLS=['#F5B21B','#E85D8A','#4FC3E8','#9B87F5','#5CC46C','#FF7A3D'];
+const COLS=['#F5C21B','#F0609A','#3FA9F5','#9B6BF5','#5CC46C','#FF8A3D']; // yellow, pink, blue, then the mixes: purple, green, orange
 // Demo Pour difficulty: more honey colours as levels go on, but every board fits a phone.
 // The phone limit is 10 cells across the bottom row (top + rows <= 10), which keeps cells about 34 px wide
 // on a 390-wide screen, and at most 6 rows. Up to level 50 this is the game's own schedule (PE.params).
 const PHONE_ACROSS=10,PHONE_ROWS=6;
+// How many jars on a board want a mixed colour. Mixing eases in: level 16 introduces it, then mixing boards
+// come every third level, then two in three, then every board, and from level 81 two mixed jars.
+function mixJarsFor(p){if(p<16)return 0;if(p===16)return 1;if(p<=30)return(p-16)%3===0?1:0;if(p<=50)return p%3===0?0:1;return p>80?2:1}
 function pourParams(p){const b=PE.params(p);
-  if(p>140)return{...b,rows:4,top:6,colors:6,pots:6,merge:false};  // 6 colours, one funnel each
-  if(p>90)return{...b,rows:5,top:5,colors:5,pots:5,merge:false};   // 5 colours
-  if(p>50)return{...b,rows:5,top:5,colors:4,pots:5,merge:true};    // 4 colours, one pair shares a jar
-  return b}
+  if(p<16)return b;                                            // World 1: the game's own boards, no mixing
+  // From World 2 the mixing rule is always on: funnels pour only the base colours (yellow, pink, blue).
+  // Plain boards (no mixed jar) still need two streams to share a jar, like the game's own.
+  const big=p>50,mj=mixJarsFor(p);
+  return{...b,rows:big?5:b.rows,top:big?5:b.top,pots:p<26?3:p<=50?4:5,colors:p<26?2:3,merge:mj===0,mix:true,mixJars:mj}}
 function fitPhone(o){o={...o};o.rows=Math.min(o.rows,PHONE_ROWS,PHONE_ACROSS-o.top);o.pots=Math.min(o.pots,o.top);o.colors=Math.min(o.colors,o.merge?o.pots-1:o.pots);return o}
-const pourGen=(n,opt,wk)=>PE.generate(n,fitPhone(opt||pourParams(n)),wk);
-const CNAME=['amber','rose','sky','lilac','leaf','orange'];
+
+/* ---- Colour mixing (demo only) ----
+   Base colours 0 yellow, 1 pink, 2 blue. Two different base colours entering the same cell blend into the
+   secondary and flow on together: yellow+pink = orange (5), yellow+blue = green (4), pink+blue = purple (3).
+   Anything else meeting (a mix with another colour, or three colours) spoils the cell. Streams move row by row
+   together, so two streams that meet in a cell carry the mixed colour from there on. */
+const MIX={'0,1':5,'0,2':4,'1,2':3};
+function simMix(P,fl){const st=P.potPos.map((pos,k)=>({c:P.potCol[k],i:pos,path:[],cols:[]}));let spoil=null;
+  for(let r=0;r<P.rows;r++){const at={};st.forEach(x=>{(at[x.i]=at[x.i]||[]).push(x)});
+    for(const k in at){const i=+k,g=at[k];if(P.wall[r][i]&&!spoil)spoil={r,i,wall:true};
+      const cs=[...new Set(g.map(x=>x.c))].sort((a,b)=>a-b);let c=cs[0];
+      if(cs.length===2&&cs[1]<3)c=MIX[cs.join(',')];else if(cs.length>1&&!spoil)spoil={r,i};
+      g.forEach(x=>{x.c=c;x.path.push([r,i]);x.cols.push(c)})}
+    st.forEach(x=>{const[r2,i2]=x.path[x.path.length-1];x.i=i2+fl[r2][i2]})}
+  const paths=st.map(x=>{x.path.push([P.rows,x.i]);return{c:x.c,path:x.path,cols:x.cols,land:x.i}});
+  const got={};paths.forEach(q=>{(got[q.land]=got[q.land]||[]).push(q.c)});return{paths,spoil,got}}
+function checkMix(P,fl){const s=simMix(P,fl);if(s.spoil)return{ok:false,why:s.spoil.wall?'wall':'spoil',sim:s};
+  for(const k in s.got){const J0=P.jars[k];if(!J0)return{ok:false,why:'spill',sim:s};if(s.got[k].some(c=>c!==J0.c))return{ok:false,why:'colour',sim:s}}
+  for(const k in P.jars)if((s.got[k]||[]).length!==P.jars[k].n)return{ok:false,why:'count',sim:s};return{ok:true,sim:s}}
+const SIM=(P,fl)=>P.mix?simMix(P,fl):PE.simulate(P,fl),CHK=(P,fl)=>P.mix?checkMix(P,fl):PE.check(P,fl);
+function mrng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+// Same recipe as the game's Pour generator, with mixing rules, and at least one jar that needs a mixed colour.
+function genMix(p,base,wk){const W=PE.W,salt=(base.salt||0)+(wk||0)*131+55511;
+  for(let a=0;a<3000;a++){const Rn=mrng(p*9973+a*7919+31+salt);const P={...base,level:p};
+    P.wall=[];for(let r=0;r<P.rows;r++)P.wall.push(Array(W(P,r)).fill(false));
+    let wl=0,guard=0;while(wl<P.walls&&guard++<100){const r=1+Math.floor(Rn()*(P.rows-1)),i=Math.floor(Rn()*W(P,r));if(!P.wall[r][i]){P.wall[r][i]=true;wl++}}
+    const slots=[...Array(P.top).keys()];for(let k=slots.length-1;k>0;k--){const j=Math.floor(Rn()*(k+1));[slots[k],slots[j]]=[slots[j],slots[k]]}
+    P.potPos=slots.slice(0,P.pots).sort((x,y)=>x-y);
+    const cols=[];for(let k=0;k<P.pots;k++)cols.push(k<P.colors?k:Math.floor(Rn()*P.colors));
+    for(let k=cols.length-1;k>0;k--){const j=Math.floor(Rn()*(k+1));[cols[k],cols[j]]=[cols[j],cols[k]]}P.potCol=cols;
+    let bad=false;const sol=[];for(let r=0;r<P.rows&&!bad;r++){sol.push([]);for(let i=0;i<W(P,r);i++){const al=P.wall[r][i]?[0]:PE.allowed(P,r,i);if(!al.length){bad=true;break}sol[r].push(al[Math.floor(Rn()*al.length)])}}
+    if(bad)continue;const s=simMix(P,sol);if(s.spoil)continue;
+    if(Object.values(s.got).some(l=>new Set(l).size>1))continue;
+    const jars={};for(const k in s.got)jars[k]={c:s.got[k][0],n:s.got[k].length};
+    const nmix=Object.values(jars).filter(j=>j.c>=3).length,want=P.mixJars??1;
+    if(nmix!==want)continue;if(P.merge&&!Object.values(jars).some(j=>j.n>1))continue;
+    P.jars=jars;P.solution=sol;
+    const used=[...new Set(s.paths.flatMap(q=>q.path.slice(0,-1).map(([r,i])=>r+','+i)))];
+    P.locked={};for(let k=0;k<P.locks&&used.length;k++){const j=Math.floor(Rn()*used.length);P.locked[used.splice(j,1)[0]]=true}
+    const start=[];for(let r=0;r<P.rows;r++){start.push([]);for(let i=0;i<W(P,r);i++){if(P.locked[r+','+i]||P.wall[r][i]){start[r].push(sol[r][i]);continue}const al=PE.allowed(P,r,i);start[r].push(al.length===1?al[0]:Math.floor(Rn()*2))}}
+    if(checkMix(P,start).ok)continue;P.start=start;P.width=W;return P}
+  return null}
+function pourGen(n,opt,wk){const o=fitPhone(opt||pourParams(n));
+  if(o.mix){for(let w=o.walls;w>=0;w--){const P=genMix(n,{...o,walls:w},wk);if(P)return P}}
+  return PE.generate(n,{...o,mix:false},wk)}
+const CNAME=['yellow','pink','blue','purple','green','orange'];
 const SQ3=Math.sqrt(3);
 
 // modules/journey.lua
@@ -382,10 +438,10 @@ const Pour={
   new(n,opt,wk){const P=pourGen(n,opt,wk);if(!P)return null;return{P,n,grid:P.start.map(r=>r.slice()),hearts:3,pours:0,status:'play',locked:{...P.locked}}},
   fixed(S,r,i){return S.P.wall[r][i]||!!S.locked[r+','+i]},
   turn(S,r,i){if(S.status!=='play'||Pour.fixed(S,r,i))return false;S.grid[r][i]=1-S.grid[r][i];return true},
-  pour(S){if(S.status!=='play')return null;S.pours++;const res=PE.check(S.P,S.grid);
+  pour(S){if(S.status!=='play')return null;S.pours++;const res=CHK(S.P,S.grid);
     if(res.ok){S.status='won';let b=J.bonus(S.hearts);if(S.capped)b=1;S.raw=Pour.BASE;S.bonus=b;res.honey=Math.floor(Pour.BASE*b+.5);S.honey=res.honey}
     else{S.hearts--;if(S.hearts<=0)S.status='lost'}return res},
-  hint(S){if(S.status!=='play')return null;const sim=PE.simulate(S.P,S.P.solution);
+  hint(S){if(S.status!=='play')return null;const sim=SIM(S.P,S.P.solution);
     for(const p of sim.paths)for(let n=0;n<p.path.length-1;n++){const[r,i]=p.path[n];if(!Pour.fixed(S,r,i)&&S.grid[r][i]!==S.P.solution[r][i]){S.grid[r][i]=S.P.solution[r][i];return[r,i]}}return null},
 };
 
@@ -400,6 +456,8 @@ function sfx(k){if(!D.settings.sound)return;try{AC=AC||new (window.AudioContext|
 
 /* ===== Drawing helpers ===== */
 const fmt=n=>n.toLocaleString('en-US');
+// 1–3 stars = hearts kept on the best clear (the same thing the finish bonus pays for)
+const starsHTML=n=>'<span class="stars">'+'★'.repeat(n||0)+'<i>'+'★'.repeat(3-(n||0))+'</i></span>';
 const heartsHTML=(h,max)=>'<span class="hearts" aria-label="'+h+' hearts">'+'♥'.repeat(Math.max(0,h))+'<i>'+'♥'.repeat(Math.max(0,max-h))+'</i></span>';
 const hexPts=(x,y,R,flat)=>{let s='';for(let k=0;k<6;k++){const a=Math.PI/180*(60*k+(flat?0:-90));s+=(x+R*Math.cos(a)).toFixed(1)+','+(y+R*Math.sin(a)).toFixed(1)+' '}return s};
 function beeSVG(x,y,s,tint,crown){tint=tint||'#F5B21B';const k=s/40;
@@ -459,7 +517,7 @@ SCR.map={build(){
   const H=1600,SPC=92;let nodes='',dots='';const pos=L=>{const k=L-first;return[46+28*Math.sin(k*0.95),H-200-k*SPC]};
   for(let L=first;L<=last;L++){const[x,y]=pos(L),m=J.mode(L),b=D.best[String(L)],done=b!==undefined,isCur=L===cur;
     if(L<last){const[x2,y2]=pos(L+1);for(let t=1;t<6;t++)dots+='<i style="position:absolute;left:'+(x+(x2-x)*t/6)+'%;top:'+(y+(y2-y)*t/6)+'px;width:5px;height:5px;margin:-2px;border-radius:50%;background:'+(done?'#1C1408':'#C9BE9E')+'"></i>'}
-    nodes+='<button class="node '+m+(done?' done':'')+(isCur?' cur':'')+'" data-l="'+L+'" style="left:'+x+'%;top:'+y+'px"><em>'+(m==='boss'?'BOSS':m.toUpperCase())+'</em>'+L+(done?'<small>'+b+'</small>':'')+'</button>'}
+    nodes+='<button class="node '+m+(done?' done':'')+(isCur?' cur':'')+'" data-l="'+L+'" style="left:'+x+'%;top:'+y+'px"><em>'+(m==='boss'?'BOSS':m.toUpperCase())+'</em>'+L+(done?starsHTML(D.hearts_left[String(L)]):'')+'</button>'}
   const gate=J.gate(w),open=jar()>=gate;
   const g=gated(cur);
   APP.innerHTML='<div class="scr" style="padding-bottom:0"><div class="top">'+jarChip()+waxChip()+'<span class="sp"></span><button class="ico" data-go="settings" aria-label="Settings">⚙</button></div>'+
@@ -487,7 +545,7 @@ SCR.play={dark:true,build(a){G={a,maxH:a.hearts||3,busy:false};if(a.mode==='seek
 
 function header(a,extra){const S=G.S;
   return '<div class="hdr"><button class="pz" id="pause" aria-label="Pause">❚❚</button><div class="sp"><div class="cap">'+a.cap+'</div><div class="title" style="font-size:22px">'+a.title+'</div></div><span id="hearts">'+heartsHTML(S.hearts,G.maxH)+'</span></div>'+(extra||'')}
-function say(t,sting){const m=$('#msg');if(!m)return;m.className='msg'+(sting?' sting':'');m.querySelector('span').textContent=t}
+function say(t,sting){const m=$('#msg');if(!m)return;m.style.visibility='';m.className='msg'+(sting?' sting':'');m.querySelector('span').textContent=t}
 function setHearts(){$('#hearts').innerHTML=heartsHTML(G.S.hearts,G.maxH)}
 function useScout(){const b=D.boosters;if(b.scout>0){b.scout--;persist();return true}
   if(D.wax>=60){D.wax-=60;persist();toast('Bought a Scout for 60 wax');return true}toast('No Scouts left. Get more in the Shop.');return false}
@@ -525,7 +583,9 @@ function seekBuild(a){const S=Seek.new(a.n,a.opt,a.wk);G.S=S;S.hearts=G.maxH;
     if(i!==null){sfx('pop');say('Scout placed a bee for you. Finish bonus is now ×1.')}seekSel();seekRender();seekAfter()};
   $('#undo').onclick=()=>{if(G.lastSting===undefined||D.boosters.freeze<=0)return;D.boosters.freeze--;persist();S.hearts++;delete S.dead[G.lastSting];S.capped=true;G.lastSting=undefined;$('#undo').style.display='none';setHearts();say('Honey Freeze: sting undone. Finish bonus is now ×1.');seekRender()};
   if(a.kind==='seek'&&!D.tut.seek){const order=Object.keys(P.solution).map(Number).filter(i=>!S.placed[i]).sort((x,y)=>x-y);G.tut={order,step:0};tutSkip('seek',SEEK_MSG);seekTutNext()}
-  seekSel();seekRender()}
+  seekSel();seekRender();
+  if(!G.tut&&a.n>3)$('#msg').style.visibility='hidden';
+  if(!G.tut)goalCard('Place '+P.tray.length+' bees','<div class="note mt">Make every number equal the bees touching it.</div>')}
 function seekSel(){const l=Seek.trayList(G.S);if(!G.sel||!(G.S.tray[G.sel]>0))G.sel=l[0]}
 function seekTutNext(){const T=G.tut;if(!T)return;const t=T.order.find(i=>!G.S.placed[i]);if(t===undefined){tutEnd('seek');return}
   T.target=t;T.step++;G.sel=G.S.P.solution[t];say(SEEK_TIPS[Math.min(T.step,3)-1])}
@@ -561,7 +621,7 @@ function seekAfter(){const S=G.S,a=G.a;
   else if(S.status==='lost'){G.busy=true;after(800,()=>finishFail(Object.keys(S.placed).length,S.P.tray.length))}}
 
 /* Pour */
-const REASONS={spoil:'Two colours met in one cell and spoiled.',wall:'Honey ran into sealed wax.',spill:'Honey spilled past the jars.',colour:'A jar got the wrong colour.',count:'A jar didn\'t get the honey it needs.'};
+const REASONS={mixspoil:'Those colours can\'t mix: only two different base colours blend. The cell spoiled.',spoil:'Two colours met in one cell and spoiled.',wall:'Honey ran into sealed wax.',spill:'Honey spilled past the jars.',colour:'A jar got the wrong colour.',count:'A jar didn\'t get the honey it needs.'};
 const POUR_TIPS=['Get the honey into the jar. It flows out of each cell through the cell\'s open side, and the dotted line is its route now. Tap the glowing cell to turn its gap.','The route moved with the gap. Tap the next glowing cell to steer the honey on toward the jar.'];
 const POUR_READY='The dotted route now ends in the jar. Press Pour to send the honey.';
 const POUR_MSG='Tap a cell to turn its gap. A full cell overflows through its gap into the next.';
@@ -572,11 +632,12 @@ function pourBuild(a){const S=Pour.new(a.n,a.opt,a.wk);G.S=S;const P=S.P;
   const mult=1.5+0.1*((a.carry&&a.carry.bees)||0);
   const extra=a.boss?'<div class="boss-strip"><span style="color:var(--pink)">Boss · hard Pour</span><span id="btimer" style="color:var(--cream)">⏱ '+BOSS_POUR_SECONDS+'s</span><span style="color:var(--gold)">Honey ×'+BOSS_MULT+'</span></div>':'';
   APP.innerHTML='<div class="scr">'+header(a,extra)+
-  '<div class="strip"><div style="flex:1.6"><div class="cap">Fill jars</div><b style="font-size:'+(jars.length>4?11:14)+'px;white-space:nowrap">'+jars.map(k=>'<span style="color:'+COLS[P.jars[k].c]+'">▮</span>×'+P.jars[k].n).join(' ')+'</b></div><div><div class="cap">Honey</div><b><span class="drop">●</span> '+Pour.BASE+'</b></div><div style="flex:1.3"><div class="cap">Finish <span id="fin" style="float:right"></span></div><div class="segs" id="fs"></div></div></div>'+
+  '<div class="strip"><div style="flex:2"><div class="cap">Goal · fill the jars</div><b style="font-size:'+(jars.length>4?12:15)+'px;white-space:nowrap">'+jars.map(k=>jarIcon(P.jars[k].c,14)+'×'+P.jars[k].n).join(' &nbsp;')+'</b></div><div style="flex:1.3"><div class="cap">Finish <span id="fin" style="float:right"></span></div><div class="segs" id="fs"></div></div></div>'+
+  (P.mix?mixLegend():'')+
   '<div class="board" id="bd"><svg id="svg"></svg></div>'+
   '<div class="msg" id="msg"><i class="badge"></i><span>'+POUR_MSG+'</span></div>'+
   '<div class="row" style="margin-top:10px"><button class="btn" id="pourb" style="flex:1">▶ Pour</button>'+
-  (a.no_hints?'':'<button class="boost" id="scout">💡<span class="n" id="scn"></span></button><button class="boost" id="cut">✂<span class="n" id="ctn"></span></button>')+'</div></div>';
+  (a.no_hints?'':'<div><button class="boost" id="scout">💡<span class="n" id="scn"></span></button><div class="boost-l">Scout</div></div><div><button class="boost" id="cut">✂<span class="n" id="ctn"></span></button><div class="boost-l">Cutter</div></div>')+'</div></div>';
   const across=P.top+P.rows,cw=Math.min(56,340/(across+.2)),R=cw/SQ3;G.cw=cw;G.R=R;
   G.cx=r=>i=>(i-(P.top+r-1)/2)*cw;G.cy=r=>36+R+r*1.5*R;
   const w=across*cw+20,h=G.cy(P.rows-1)+R+86;$('#svg').setAttribute('viewBox',(-w/2)+' 0 '+w+' '+h);
@@ -591,8 +652,17 @@ function pourBuild(a){const S=Pour.new(a.n,a.opt,a.wk);G.S=S;const P=S.P;
       delete S.locked[key];S.capped=true;say('Wax Cutter opened a locked cell. Finish bonus is now ×1.');pourRender()}}
   if(a.kind==='journey'&&!a.boss&&!D.tut.pour){G.tut={step:0};tutSkip('pour',POUR_MSG);pourTutNext()}
   if(a.boss===2){G.left=BOSS_POUR_SECONDS;after(1000,bossTick)}
-  pourRender()}
-function pourTutNext(){const T=G.tut;if(!T)return;const S=G.S,P=S.P;T.step++;const sim=PE.simulate(P,P.solution);
+  pourRender();
+  if(!G.tut&&a.n>3)$('#msg').style.visibility='hidden';
+  if(P.mix&&!D.tut.mix)overlay('mixintro',{});else if(!G.tut)goalCard('Fill the jars','<div class="jars">'+jars.map(k=>'<div>'+jarIcon(P.jars[k].c,30)+'<div class="note" style="font-weight:800">×'+P.jars[k].n+'</div></div>').join('')+'</div>'+(a.boss?'<div class="note">'+BOSS_POUR_SECONDS+' seconds, then it pours by itself</div>':''))}
+const dot=c=>'<i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:'+COLS[c]+';vertical-align:-1px"></i>';
+function mixLegend(){return'<div class="boss-strip" style="justify-content:space-around;font-weight:700">'+[[0,1,5],[0,2,4],[1,2,3]].map(m=>'<span>'+dot(m[0])+' + '+dot(m[1])+' = '+dot(m[2])+'</span>').join('')+'</div>'}
+const jarIcon=(c,h)=>'<svg width="'+(h*.8)+'" height="'+h+'" viewBox="0 0 16 20" style="vertical-align:-'+(h*.2)+'px"><rect x="3" y="0" width="10" height="4" rx="2" fill="'+COLS[c]+'"/><rect x="1" y="5" width="14" height="15" rx="5" fill="'+COLS[c]+'" opacity=".9"/><rect x="3.5" y="7.5" width="2" height="6" rx="1" fill="#fff" opacity=".45"/></svg>';
+// Level goal card: says what to do before the first move, then gets out of the way (tap, or 1.6 s).
+function goalCard(title,body){const a=G.a,lvl=a.kind==='journey'?'Level '+a.L:a.title;G.busy=true;
+  const e=document.createElement('div');e.className='goal';e.innerHTML='<div class="cap">'+lvl+(a.boss?' · Boss':'')+'</div><div class="title" style="font-size:26px">'+title+'</div>'+body;
+  APP.querySelector('.scr').appendChild(e);const done=()=>{if(!e.isConnected)return;e.remove();G.busy=false};e.onclick=done;after(1600,done)}
+function pourTutNext(){const T=G.tut;if(!T)return;const S=G.S,P=S.P;T.step++;const sim=SIM(P,P.solution);
   for(const p of sim.paths)for(let n=0;n<p.path.length-1;n++){const[r,i]=p.path[n];if(!Pour.fixed(S,r,i)&&S.grid[r][i]!==P.solution[r][i]){T.kind='cell';T.key=r+','+i;say(POUR_TIPS[Math.min(T.step,2)-1]);$('#pourb').classList.remove('tutbtn');return}}
   T.kind='pour';T.key=null;$('#pourb').classList.add('tutbtn');say(POUR_READY)}
 function pourRender(fill,jarGot,spoil){const S=G.S,P=S.P,R=G.R,cw=G.cw;let s='',walls='',marks='';
@@ -613,14 +683,18 @@ function pourRender(fill,jarGot,spoil){const S=G.S,P=S.P,R=G.R,cw=G.cw;let s='',
       '<path d="'+seg(floor)+'" stroke="'+wc+'" stroke-width="'+Math.max(3,R*.13).toFixed(1)+'" stroke-linecap="round" fill="none" pointer-events="none"/>';
     s+='<g data-k="'+key+'" style="cursor:pointer"><polygon points="'+hexPts(x,y,R+.6)+'" fill="'+inner+'"/><polygon points="'+hexPts(x,y,R)+'" fill="none" stroke="#A86A34" stroke-opacity=".22" stroke-width="1"/>'+(locked?'<text x="'+x+'" y="'+(y+R*.28)+'" text-anchor="middle" font-size="'+(R*.75)+'" pointer-events="none">🔒</text>':'')+'</g>';
     if(G.tut&&G.tut.kind==='cell'&&G.tut.key===key)marks+='<polygon class="tut" points="'+hexPts(x,y,R*1.15)+'" fill="none" stroke="#F5B21B" stroke-width="4" pointer-events="none"/>'}
-  s+=walls+marks;
+  s+='<g id="flowc"></g><g id="flows"></g>'+walls+marks;
   const jy=G.cy(P.rows-1)+R+14,jw=Math.min(42,cw*.9),jh=Math.min(54,cw*1.2);
-  G.jars.forEach(k=>{const J0=P.jars[k],x=G.cx(P.rows)(k),got=jarGot?(jarGot[k]||0):0,c=COLS[J0.c],fh=(jh-8)*Math.min(1,got/J0.n);
-    s+='<rect x="'+(x-jw/2)+'" y="'+jy+'" width="'+jw+'" height="'+jh+'" rx="8" fill="#2A1C0C" stroke="#FFF4DA" stroke-width="2.5"/>'+
-    '<rect x="'+(x-jw/2+4)+'" y="'+(jy+jh-4-fh)+'" width="'+(jw-8)+'" height="'+fh+'" rx="5" fill="'+c+'"/>'+
-    '<rect x="'+(x-15)+'" y="'+(jy+jh+5)+'" width="30" height="17" rx="8" fill="'+c+'"/><text x="'+x+'" y="'+(jy+jh+17.5)+'" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1C1408">'+got+'/'+J0.n+'</text>'});
+  G.jars.forEach(k=>{const J0=P.jars[k],x=G.cx(P.rows)(k),got=jarGot?(jarGot[k]||0):0,c=COLS[J0.c],lid=jh*.16,by=jy+lid+3,bh=jh-lid-3,fh=(bh-6)*Math.min(1,got/J0.n);
+    // a honey jar: a lid in the colour it wants, a short neck, a rounded glass body that fills up
+    s+='<rect x="'+(x-jw*.4)+'" y="'+jy+'" width="'+(jw*.8)+'" height="'+lid+'" rx="'+(lid/2)+'" fill="'+c+'"/>'+
+    '<rect x="'+(x-jw*.32)+'" y="'+(jy+lid-1)+'" width="'+(jw*.64)+'" height="5" fill="#2A1C0C" stroke="#FFF4DA" stroke-width="2"/>'+
+    '<rect x="'+(x-jw/2)+'" y="'+by+'" width="'+jw+'" height="'+bh+'" rx="'+(jw*.3)+'" fill="#2A1C0C" stroke="#FFF4DA" stroke-width="2.5"/>'+
+    '<rect id="jf'+k+'" data-b="'+(by+bh-3)+'" data-h="'+(bh-6)+'" x="'+(x-jw/2+3.5)+'" y="'+(by+bh-3-fh)+'" width="'+(jw-7)+'" height="'+fh+'" rx="'+(jw*.22)+'" fill="'+c+'"/>'+
+    '<rect x="'+(x-jw*.32)+'" y="'+(by+5)+'" width="4" height="'+(bh*.45)+'" rx="2" fill="#FFF4DA" opacity=".25"/>'+
+    '<rect x="'+(x-15)+'" y="'+(jy+jh+5)+'" width="30" height="17" rx="8" fill="'+c+'"/><text x="'+x+'" y="'+(jy+jh+17.5)+'" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1C1408" id="jt'+k+'">'+got+'/'+J0.n+'</text>'});
   // tutorial: dotted preview of where each stream goes with the gaps as they are now
-  if(G.tut&&!fill){const sim=PE.simulate(P,S.grid);sim.paths.forEach(pp=>{const c=COLS[pp.c];const pts=[[G.cx(0)(pp.path[0][1]),26]];
+  if(G.tut&&!fill){const sim=SIM(P,S.grid);sim.paths.forEach(pp=>{const c=COLS[pp.c];const pts=[[G.cx(0)(pp.path[0][1]),26]];
     pp.path.forEach(([r,i])=>{if(r<P.rows)pts.push([G.cx(r)(i),G.cy(r)])});const land=pp.land,J0=P.jars[land],ok=J0&&J0.c===pp.c,ex=G.cx(P.rows)(land),ey=J0?jy+jh*.5:G.cy(P.rows-1)+R+18;pts.push([ex,ey]);
     const d='M'+pts.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join('L');
     s+='<path d="'+d+'" fill="none" stroke="#1C1408" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" opacity=".55" pointer-events="none"/><path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="3.5" stroke-dasharray="2 7" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>'+
@@ -641,19 +715,78 @@ function bossTick(){if(!G||G.a.boss!==2||G.S.status!=='play')return;
     if(G.left<=10&&G.left>0)sfx('tap');
     if(G.left<=0){say('Time\'s up: the honey pours now.',true);pourDo();G.left=BOSS_POUR_SECONDS}}
   after(1000,bossTick)}
+/* Honey pour. Every funnel releases one portion of honey, worth exactly one unit in a jar, and all funnels open
+   at the same moment, so the portions move down the board row by row together.
+   A portion takes one STEP to flow from one cell into the next. While it flows, the cell it leaves drains (its level
+   drops back to the floor and the hex is clear again) and the cell it enters fills from the floor, so the same amount
+   of honey is always on the board. Between them a short ribbon runs through the open lower edge: its head leads and
+   its tail follows, so no endless stream is left behind. A cell that two portions share holds both (the ribbon in
+   and out is wider). When two different base colours meet, the cell fills with both side by side, they swirl, and
+   the pool blends into the mixed colour before it drains. A spoiled cell turns murky and keeps its honey.
+   The last row drains into the jars, which fill by exactly the portions that land. Drawn with requestAnimationFrame on
+   their own layers, so the board is not re-rendered while it pours. Returns how long the pour takes in ms. */
+// One STEP moves every portion down one row. Within a step: the ribbon's head runs over the first HEAD of it and its
+// tail over the last TAIL; the cell being left drains from DRAIN on, the cell being entered fills from FILL on.
+// Honey is thick: it starts to move slowly, stretches into a long strand that thins before it lets go, and settles
+// into a cell without splashing. The tail starts at TAIL of the step, so the strand hangs on for most of it.
+const HF={STEP:640,HEAD:.55,TAIL:.6,DRAIN:.15,FILL:.3};
+function honeyFlow(sim,sp,got){const S=G.S,P=S.P,R=G.R,NS='http://www.w3.org/2000/svg',lc=$('#flowc'),ls=$('#flows'),ST=HF.STEP;
+  const mk=(tag,at,par)=>{const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);par.appendChild(e);return e};
+  const hx=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),mixc=(a,b,u)=>{const x=hx(a),y=hx(b);return'#'+x.map((v,i)=>Math.round(v+(y[i]-v)*u).toString(16).padStart(2,'0')).join('')};
+  const ease=u=>u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2,cl=u=>Math.max(0,Math.min(1,u)),
+    slowIn=u=>u*u*(3-2*u)*u**.35,settle=u=>1-Math.pow(1-u,3); // honey creeps off, then gravity takes it; pools settle softly
+  const cells={},segs={},jars={},stop=sp?sp.r:Infinity;let end=0;const jy=G.jy;
+  // inner point of a cell toward where it spills (the lip is the midpoint of the shared edge)
+  const pt=(r,i)=>r<P.rows?[G.cx(r)(i),G.cy(r)]:[G.cx(P.rows)(i),jy+10];
+  sim.paths.forEach((p,k)=>{let pc=COLS[P.potCol[k]],prev=null;
+    for(let n=0;n<p.path.length;n++){const[r,i]=p.path[n],key=r+','+i;if(r>stop)break;
+      const col=r<P.rows?COLS[p.cols?p.cols[n]:p.c]:pc,sk=(prev||'f'+k)+'>'+key;
+      const g=segs[sk]||(segs[sk]={from:prev?pt(...prev.split(',').map(Number)):[G.cx(0)(i),28],to:pt(r,i),r,c:pc,m:0});g.m++;
+      if(r>=P.rows){(jars[i]=jars[i]||{m:0,t:r*ST}).m++;end=Math.max(end,(r+1)*ST);break}
+      const c=cells[key]||(cells[key]={r,x:G.cx(r)(i),y:G.cy(r),ins:[],out:col,m:0,dead:r===stop});c.m++;c.out=col;if(!c.ins.includes(pc))c.ins.push(pc);
+      end=Math.max(end,(r+2)*ST);pc=col;prev=key}});
+  const defs=mk('defs',{},lc),W=Math.max(3.5,R*.22);let id=0;
+  for(const key in cells){const q=cells[key],cid='hc'+id,gid='hg'+id++;const cp=mk('clipPath',{id:cid},defs);mk('polygon',{points:hexPts(q.x,q.y,R+.6)},cp);
+    q.mix=q.ins.length>1;q.t0=q.r*ST;q.t1=q.t0+ST;q.t2=q.t1+ST;
+    if(q.mix){q.gr=mk('linearGradient',{id:gid},defs);q.s=q.ins.slice(0,2).map((c,j)=>mk('stop',{offset:j?'.62':'.38','stop-color':c},q.gr))}
+    q.el=mk('path',{fill:q.mix?'url(#'+gid+')':q.out,'clip-path':'url(#'+cid+')'},lc)}
+  for(const sk in segs){const g=segs[sk],[a,b]=[g.from,g.to],mid=[(a[0]+b[0])/2,(a[1]+b[1])/2],lip=[mid[0],Math.max(mid[1],a[1]+R*.55)];
+    // a curved ribbon: leaves the cell it drains, over the lip of the open edge, down into the next one
+    const d='M'+a[0].toFixed(1)+' '+a[1].toFixed(1)+'Q'+lip[0].toFixed(1)+' '+lip[1].toFixed(1)+' '+b[0].toFixed(1)+' '+b[1].toFixed(1);
+    g.w=W*Math.sqrt(g.m);g.el=mk('path',{d,stroke:g.c,'stroke-width':g.w.toFixed(1),'stroke-linecap':'round',fill:'none',visibility:'hidden'},ls);g.L=g.el.getTotalLength()+1;
+    g.hd=mk('circle',{r:(g.w*.68).toFixed(1),fill:g.c,visibility:'hidden'},ls); // the rounded drop that leads a honey strand
+    g.t0=g.r*ST}
+  const jl={};G.jars.forEach(k=>{const e=$('#jf'+k);if(e)jl[k]={e,b:+e.dataset.b,h:+e.dataset.h,cur:0,want:0,n:P.jars[k].n}});
+  for(const k in jars){const J=jars[k];after(J.t+ST*HF.HEAD,()=>{got[k]=(got[k]||0)+J.m;const j=jl[k];if(j){j.want=Math.min(1,got[k]/j.n);const tx=$('#jt'+k);if(tx)tx.textContent=got[k]+'/'+j.n}
+    if(P.jars[k]&&got[k]>=P.jars[k].n)sfx('fill')})}
+  const tok=G.flowTok=(G.flowTok||0)+1,T0=performance.now();
+  const frame=now=>{if(G.flowTok!==tok||!lc.isConnected)return;const t=now-T0;
+    for(const sk in segs){const g=segs[sk],u=(t-g.t0)/ST,h=slowIn(cl(u/HF.HEAD))*g.L,tu=cl((u-1+HF.TAIL)/HF.TAIL),tl=ease(tu)*g.L;
+      if(h<=0||tl>=g.L-.5){g.el.setAttribute('visibility','hidden');g.hd.setAttribute('visibility','hidden');continue}
+      g.el.setAttribute('visibility','visible');g.el.setAttribute('stroke-width',(g.w*(1-.65*tu)).toFixed(1));
+      if(g.hd){const hp=g.el.getPointAtLength(Math.max(0,h-1));g.hd.setAttribute('cx',hp.x.toFixed(1));g.hd.setAttribute('cy',hp.y.toFixed(1));g.hd.setAttribute('visibility',h<g.L-1?'visible':'hidden')}
+      g.el.setAttribute('stroke-dasharray',(h-tl).toFixed(1)+' '+(g.L*3).toFixed(0));g.el.setAttribute('stroke-dashoffset',(-tl).toFixed(1))}
+    for(const key in cells){const q=cells[key];let lv;
+      if(t<q.t1)lv=settle(cl((t-q.t0-ST*HF.FILL)/(ST*(1-HF.FILL)+ST*.25)));else lv=q.dead?1:1-ease(cl((t-q.t1-ST*HF.DRAIN)/(ST*(1-HF.DRAIN))));
+      if(lv<=0){q.el.setAttribute('d','');continue}
+      const y0=q.y+R+2,top=q.y+R-lv*2*R,still=t>q.t1?.15:1,wob=(Math.sin(t/240+q.x)*R*.05+R*.07)*still*(lv<1?1:.5),Lx=q.x-R-2,Rx=q.x+R+2;
+      q.el.setAttribute('d','M'+Lx+' '+top.toFixed(1)+'Q'+q.x+' '+(top-wob).toFixed(1)+' '+Rx+' '+top.toFixed(1)+'L'+Rx+' '+y0+'L'+Lx+' '+y0+'Z');
+      if(q.mix){// two colours side by side, swirling, then blending into the mix (or turning murky if they can't mix)
+        const u=ease(cl((t-q.t0-ST*.35)/(ST*1.15))),ang=(t-q.t0)/260,c0=q.dead?'#3A2A14':q.out;
+        q.gr.setAttribute('x1',(.5-.5*Math.cos(ang)).toFixed(3));q.gr.setAttribute('y1',(.5-.5*Math.sin(ang)).toFixed(3));q.gr.setAttribute('x2',(.5+.5*Math.cos(ang)).toFixed(3));q.gr.setAttribute('y2',(.5+.5*Math.sin(ang)).toFixed(3));
+        q.s.forEach((s,j)=>{s.setAttribute('stop-color',mixc(q.ins[j],c0,u));s.setAttribute('offset',(j?.62+.38*u:.38-.38*u).toFixed(3))})}
+      else if(q.dead&&sp&&key===sp.r+','+sp.i)q.el.setAttribute('fill',mixc(q.out,'#0B0703',ease(cl((t-q.t1)/ST))))}
+    for(const k in jl){const j=jl[k];j.cur+=(j.want-j.cur)*.06;const h=j.h*j.cur;j.e.setAttribute('y',(j.b-h).toFixed(1));j.e.setAttribute('height',h.toFixed(1))}
+    requestAnimationFrame(frame)};
+  requestAnimationFrame(frame);return Math.ceil(end+150)}
 function pourDo(){const S=G.S,a=G.a;if(G.busy||S.status!=='play')return;
   if(G.tut&&G.tut.kind!=='pour'){say('Turn the glowing cell first.');return}if(G.tut)tutEnd('pour');
   sfx('pour');G.busy=true;G.glow=null;const res=Pour.pour(S);say('Pouring…');
-  const sim=res.sim,sp=sim.spoil,fill={},got={},STEP=110;let longest=0;
-  sim.paths.forEach((p,k)=>{p.path.forEach(([r,i],n)=>{const d=n*STEP+k*40;if(sp&&r>sp.r)return;
-    if(r<S.P.rows)after(d,()=>{fill[r+','+i]=COLS[p.c];pourRender(fill,got)});
-    else after(d,()=>{if(S.P.jars[i]){got[i]=(got[i]||0)+1;if(got[i]===S.P.jars[i].n)sfx('fill')}pourRender(fill,got)});
-    longest=Math.max(longest,d+STEP)})});
-  if(sp)after(longest,()=>pourRender(fill,got,sp.r+','+sp.i));
+  const sim=res.sim,sp=sim.spoil,got={};pourRender();const longest=honeyFlow(sim,sp,got);
   after(longest+250,()=>{
     if(res.ok){say('Every jar is full. Bees are capping the jars.');
       after(700,()=>{if(a.boss===2){const b=S.capped?1:J.bonus(S.hearts);finishWin(Math.floor(Pour.BASE*b*BOSS_MULT+.5),Pour.BASE,b*BOSS_MULT,S.hearts)}else finishWin(res.honey,S.raw,S.bonus,S.hearts)})}
-    else{sfx('sting');say(REASONS[res.why]||'That pour didn\'t work.',true);setHearts();$('#bd').classList.remove('shake');void $('#bd').offsetWidth;$('#bd').classList.add('shake');
+    else{if(sp)G.spoilNow=true;sfx('sting');say(REASONS[res.why==='spoil'&&S.P.mix?'mixspoil':res.why]||'That pour didn\'t work.',true);setHearts();$('#bd').classList.remove('shake');void $('#bd').offsetWidth;$('#bd').classList.add('shake');
       if(S.status==='lost')after(800,()=>{let full=0;G.jars.forEach(k=>{if((got[k]||0)>=S.P.jars[k].n)full++});finishFail(full,G.jars.length)});
       else after(1100,()=>{G.busy=false;pourRender();if(a.boss===2){G.left=BOSS_POUR_SECONDS;const t=$('#btimer');if(t){t.textContent='⏱ '+G.left+'s';t.style.color='var(--cream)'}}})}})}
 
@@ -669,18 +802,21 @@ SCR.boss_intro={dark:true,build(a){const L=a.L,w=J.worldOf(L);
   '<button class="btn mt2" id="go">Start boss</button></div>';bindGo();$('#go').onclick=()=>{sfx('tap');startBoss(L)}}};
 
 /* ----- Level clear ----- */
-SCR.win={dark:true,build(o){const a=o.a;sfx('win');const mode=a.boss?'Boss':a.mode==='seek'?'Seek':'Pour';
+SCR.win={dark:true,build(o){const a=o.a;sfx('win');
+  // Next level goes straight on, the way the best level-based games do; the map is one tap away.
+  const nextUp=a.kind==='journey'&&!gated(a.L+1)&&a.L+1<=D.level?()=>startJourney(a.L+1):a.kind==='seek'&&a.N+1<=D.seek.level?()=>startSeek(a.N+1):null;const mode=a.boss?'Boss':a.mode==='seek'?'Seek':'Pour';
   const title=a.kind==='chamber'?'Chamber cleared':a.mode==='seek'?'Comb complete':'Nectar delivered';
   const rows=a.kind==='chamber'?[['Royal jelly','+'+o.jelly,1],['Counts on','Weekly leaderboard']]:
     [[a.mode==='seek'?'Flow honey':a.boss?'Boss reward':'Clear reward',o.raw||0],['Finish bonus · '+o.hearts+(o.hearts===1?' heart':' hearts')+' left','×'+(+(o.bonus||1).toFixed(2))],['Honey earned','+'+o.honey,1],['Wax earned','+'+o.wax]];
   let gate='';if(a.kind==='journey'||a.kind==='seek'){const w=a.kind==='journey'?J.worldOf(a.L):J.worldOf(D.level),j=jar(),g=J.gate(w);gate='<div class="row mt" style="font-size:12.5px;font-weight:800"><span>'+J.worldName(w+1)+' hive · '+fmt(Math.min(j,g))+' / '+fmt(g)+'</span><span class="sp"></span><span style="color:var(--gold)">'+(j>=g?'Open':fmt(g-j)+' to go')+'</span></div><div class="bar" style="margin-top:6px"><i style="width:'+Math.min(100,j/g*100)+'%"></i></div>'}
-  APP.innerHTML='<div class="scr" style="padding-bottom:24px"><div class="cap c">'+(a.kind==='journey'?'Level '+a.L:a.title)+' · '+mode+'</div><h1 class="c" style="font-size:30px">'+title+'</h1><div class="c">'+heartsHTML(o.hearts,a.hearts||3)+'</div>'+
+  APP.innerHTML='<div class="scr" style="padding-bottom:24px"><div class="cap c">'+(a.kind==='journey'?'Level '+a.L:a.title)+' · '+mode+'</div><h1 class="c" style="font-size:30px">'+title+'</h1><div class="c bigstars">'+[0,1,2].map(k=>k<o.hearts?'<span style="color:var(--gold);animation-delay:'+(.25+k*.2)+'s">★</span>':'<span style="animation-delay:'+(.25+k*.2)+'s"><i>★</i></span>').join('')+'</div>'+
   '<div class="c" style="margin:16px auto;width:150px;height:170px;border:4px solid var(--cream);border-radius:28px;position:relative;overflow:hidden;background:#2A1C0C"><div style="position:absolute;bottom:0;left:0;right:0;height:75%;background:var(--gold)"></div><div class="title" style="position:relative;top:60px;font-size:38px;color:var(--ink)">+'+(a.kind==='chamber'?o.jelly:o.honey)+'</div></div>'+
   '<div class="brk">'+rows.map(r=>'<div><span style="'+(r[2]?'font-weight:800':'opacity:.75')+'">'+r[0]+'</span>'+(r[0]==='Wax earned'?'<span class="row"><span class="wax"></span><b id="waxv" style="color:var(--cream)">'+r[1]+'</b><button class="btn sm" id="dbl" style="min-height:26px;padding:0 10px">2×</button></span>':'<b'+(r[2]?'':' style="color:var(--cream)"')+'>'+r[1]+'</b>')+'</div>').join('')+'</div>'+
   (o.gain<o.honey&&(a.kind==='journey'||a.kind==='seek')?'<p class="note c">Your best here was higher, so only the improvement (+'+o.gain+') goes in the jar.</p>':'')+
   gate+'<p class="note">Weekly hive score: '+fmt(D.week_honey+D.jelly)+'</p>'+
-  '<button class="btn mt" id="cont">Continue</button><div class="row mt"><button class="btn gho sp" id="rep">↻ Replay</button><button class="btn gho sp" data-go="ranks">▮ Ranks</button></div></div>';
-  bindGo();$('#cont').onclick=()=>{sfx('tap');afterWin(a)};$('#rep').onclick=()=>replay(a);
+  '<button class="btn mt" id="cont">'+(nextUp?'Next level ▶':'Continue')+'</button><div class="row mt"><button class="btn gho sp" id="rep">↻ Replay</button><button class="btn gho sp" id="tomap">'+(a.kind==='seek'?'⬢ Seek levels':'⬡ Map')+'</button></div></div>';
+  bindGo();$('#cont').onclick=()=>{sfx('tap');if(nextUp)nextUp();else afterWin(a)};$('#tomap').onclick=()=>afterWin(a);
+  if(a.kind!=='chamber'||o.jelly)for(let k=0;k<40;k++){const c=document.createElement('i');c.className='confetti';c.style.left=(Math.random()*100)+'%';c.style.background=COLS[k%6];c.style.animationDuration=(1.6+Math.random()*1.6)+'s';c.style.animationDelay=(Math.random()*.6)+'s';APP.querySelector('.scr').appendChild(c);after(3800,()=>c.remove())}$('#rep').onclick=()=>replay(a);
   const dbl=$('#dbl');if(dbl)dbl.onclick=()=>{if(o.doubled||!o.wax)return;o.doubled=true;D.wax+=o.wax;persist();sfx('coin');$('#waxv').textContent='+'+o.wax*2;dbl.disabled=true;toast('Wax doubled (the game shows a rewarded video here)')}}};
 
 /* ----- Hub screens (ui/screens/hub.lua) ----- */
@@ -701,7 +837,7 @@ SCR.chambers={build(){const lvl=D.level;
   bindGo();APP.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>startChamber(+b.dataset.c))}};
 SCR.seekgame={build(a){const T=D.seek,cur=T.level,blk=(a&&a.blk)||Math.floor((cur-1)/15),lo=blk*15+1;
   let cells='';for(let n=lo;n<lo+15;n++){const b=T.best[String(n)],open=n<=cur;
-    cells+='<button class="node seek'+(b!==undefined?' done':'')+(n===cur?' cur':'')+'" data-n="'+n+'" style="position:relative;margin:0 auto;left:auto;top:auto">'+n+(b!==undefined?'<small>'+b+'</small>':open?'':'<em>🔒</em>')+'</button>'}
+    cells+='<button class="node seek'+(b!==undefined?' done':'')+(n===cur?' cur':'')+'" data-n="'+n+'" style="position:relative;margin:0 auto;left:auto;top:auto">'+n+(b!==undefined?starsHTML(T.hearts_left[String(n)]):open?'':'<em>🔒</em>')+'</button>'}
   const p=HS.generate(cur);
   APP.innerHTML='<div class="scr"><div class="top">'+jarChip()+waxChip()+'</div><div class="cap">Calm deduction · its own levels</div><h1 style="font-size:28px">Seek</h1>'+
   '<div class="card note">Place bees from the tray so every number equals the total of the bees touching it. Seek levels fill the same honey jar, pay the same wax, and use the same boosters as the Journey.</div>'+
@@ -771,6 +907,10 @@ OV.pause=()=>{const S=G.S,a=G.a;return'<div class="cap c">'+a.mode+' · '+a.titl
   '<button class="btn gho mt" id="o-quit" style="color:var(--red);border:0">Quit to map</button><p class="note c">Quitting ends this try. Honey from it is lost; your best result stays.</p>'};
 OV.pause_bind=()=>{$('#o-res').onclick=closeOv;$('#o-rst').onclick=()=>replay(G.a);$('#o-how').onclick=()=>overlay('howto',{});$('#o-set').onclick=()=>{D.settings.sound=!D.settings.sound;persist();overlay('pause',{})};
   $('#o-quit').onclick=()=>{const k=G.a.kind;go(k==='journey'?'map':k==='seek'?'seekgame':k==='daily'?'daily':'chambers')}};
+OV.mixintro=()=>'<div class="cap c">New in World 2</div><h2>Colour mixing</h2><p class="c" style="opacity:.85">Funnels pour the three base colours. When two different ones flow into the same cell, they blend and carry on as the mix. A jar\'s lid shows the colour it wants.</p>'+
+  '<div class="brk mt2">'+[[0,1,5,'Yellow + pink = orange'],[0,2,4,'Yellow + blue = green'],[1,2,3,'Pink + blue = purple']].map(m=>'<div><span style="font-size:20px">'+dot(m[0])+' + '+dot(m[1])+' = '+dot(m[2])+'</span><span>'+m[3]+'</span></div>').join('')+'</div>'+
+  '<p class="c note mt">A mix can\'t blend again: a mixed colour meeting any other colour spoils the cell.</p><button class="btn mt2" id="o-x">Got it</button>';
+OV.mixintro_bind=()=>{$('#o-x').onclick=()=>{D.tut.mix=true;persist();closeOv()}};
 OV.howto=()=>'<h2 style="text-align:left">How to play</h2>'+[['Seek','var(--gold)','Tap a bee in the tray, then tap an open cell. Every number shows the total of the bees touching it. When the bees around a number add up, it caps with honey. A wrong bee stings and costs a heart. Correct bees in a row build flow: +1, +2, +3 honey…'],['Pour','var(--pink)','Each cell has one gap, lower-left or lower-right. Tap a cell to turn it. Honey from each funnel fills a cell and overflows through its gap into the next row. Fill every jar with its own colour and count, and never let two colours share a cell. Plan, then press Pour: a failed pour costs a heart.'],['Hearts and honey','var(--red)','You have 3 hearts per level. Finish with 3 hearts for ×2 honey, 2 for ×1.5. Restarting is always free. Boosters and extra hearts make the finish bonus ×1.']].map(b=>'<div class="cap mt2" style="color:'+b[1]+'">'+b[0]+'</div><p style="opacity:.85;font-size:14px">'+b[2]+'</p>').join('')+'<button class="btn mt2" id="o-x">Got it</button>';
 OV.howto_bind=()=>{$('#o-x').onclick=()=>overlay('pause',{})};
 OV.fail=o=>{const a=G.a;return'<div class="c" style="font-size:26px">'+heartsHTML(0,G.maxH)+'</div><div class="cap c mt">'+a.title+'</div><h2>Out of hearts</h2><p class="c" style="opacity:.75">'+(a.mode==='seek'?'You found '+o.found+' of '+o.total+' bees.':'You filled '+o.found+' of '+o.total+' jars.')+' Restarting is free and keeps this board.</p>'+
