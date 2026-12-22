@@ -289,7 +289,7 @@ return{generate,params,chamber,check,simulate,allowed,W};
 const $=s=>document.querySelector(s);
 const APP=document.getElementById('app'),PHONE=document.getElementById('phone');
 const COLS=['#F5C21B','#F0609A','#3FA9F5','#9B6BF5','#5CC46C','#FF8A3D']; // yellow, pink, blue, then the mixes: purple, green, orange
-// Demo Pour difficulty: more honey colours as levels go on, but every board fits a phone.
+// Pour difficulty, the same as M.level in game/modules/pour_gen.lua: more honey colours as levels go on, but every board fits a phone.
 // The phone limit is 10 cells across the bottom row (top + rows <= 10), which keeps cells about 34 px wide
 // on a 390-wide screen, and at most 6 rows. Up to level 50 this is the game's own schedule (PE.params).
 const PHONE_ACROSS=10,PHONE_ROWS=6;
@@ -304,7 +304,7 @@ function pourParams(p){const b=PE.params(p);
   return{...b,rows:big?5:b.rows,top:big?5:b.top,pots:p<26?3:p<=50?4:5,colors:p<26?2:3,merge:mj===0,mix:true,mixJars:mj}}
 function fitPhone(o){o={...o};o.rows=Math.min(o.rows,PHONE_ROWS,PHONE_ACROSS-o.top);o.pots=Math.min(o.pots,o.top);o.colors=Math.min(o.colors,o.merge?o.pots-1:o.pots);return o}
 
-/* ---- Colour mixing (demo only) ----
+/* ---- Colour mixing ----
    Base colours 0 yellow, 1 pink, 2 blue. Two different base colours entering the same cell blend into the
    secondary and flow on together: yellow+pink = orange (5), yellow+blue = green (4), pink+blue = purple (3).
    Anything else meeting (a mix with another colour, or three colours) spoils the cell. Streams move row by row
@@ -355,14 +355,14 @@ const SQ3=Math.sqrt(3);
 const J={
   SIZE:15,
   WORLDS:['Meadow','Clover Meadow','Orchard','Lavender Field','Sunflower Ridge','Heather Moor','Linden Grove','Royal Garden'],
-  // Demo for now: every Journey level is Pour, and every 15th is a boss (a harder Pour board against the clock).
+  // Every Journey level is Pour, and every 15th is a boss (a harder Pour board against the clock).
   // Seek has its own level track (see SCR.seekgame).
   mode(L){return L%15===0?'boss':'pour'},
   _c:{seek:[0],pour:[0]},
   modeLevel(L,m){const c=this._c[m];for(let k=c.length;k<=L;k++){const x=this.mode(k);c[k]=c[k-1]+((x===m||x==='boss')?1:0)}return Math.max(1,c[L])},
   worldOf(L){return Math.floor((L-1)/15)+1},
   worldName(w){const n=this.WORLDS.length;let s=this.WORLDS[(w-1)%n];const lap=Math.floor((w-1)/n);if(lap>0)s+=' '+'I'.repeat(lap+1);return s},
-  gate(w){return 520*w}, // a world pays 372 honey at 1 heart a level, 558 at 2 and 744 at 3; the Defold build still uses 300
+  gate(w){return 520*w}, // a world pays 372 honey at 1 heart a level, 558 at 2 and 744 at 3
   wax(h){return 10+2*h},
   bonus(h){return h>=3?2:h===2?1.5:1},
   day(t){t=t||Date.now();return Math.floor((t/1000-1767225600)/86400)},
@@ -969,7 +969,7 @@ OV.mixintro=()=>'<div class="cap c">New in World 2</div><h2>Colour mixing</h2><p
   '<div class="brk mt2">'+[[0,1,5,'Yellow + pink = orange'],[0,2,4,'Yellow + blue = green'],[1,2,3,'Pink + blue = purple']].map(m=>'<div><span style="font-size:20px">'+dot(m[0])+' + '+dot(m[1])+' = '+dot(m[2])+'</span><span>'+m[3]+'</span></div>').join('')+'</div>'+
   '<p class="c note mt">A mix can\'t blend again: a mixed colour meeting any other colour spoils the cell.</p><button class="btn mt2" id="o-x">Got it</button>';
 OV.mixintro_bind=()=>{$('#o-x').onclick=()=>{D.tut.mix=true;persist();closeOv()}};
-OV.howto=()=>'<h2 style="text-align:left">How to play</h2>'+[['Seek','var(--gold)','Tap a bee in the tray, then tap an open cell. Every number shows the total of the bees touching it. When the bees around a number add up, it caps with honey. A wrong bee stings and costs a heart. Correct bees in a row build flow: +1, +2, +3 honey…'],['Pour','var(--pink)','Each cell has one gap, lower-left or lower-right. Tap a cell to turn it, or tap a funnel to trace its first two cells. Honey from each funnel fills a cell and overflows through its gap into the next row. Fill every jar with its own colour and count, and never let two colours share a cell. Plan, then press Pour: a failed pour costs a heart.'],['Hearts and honey','var(--red)','You have 3 hearts per level. Finish with 3 hearts for ×2 honey, 2 for ×1.5. Restarting is always free. Boosters and extra hearts make the finish bonus ×1.']].map(b=>'<div class="cap mt2" style="color:'+b[1]+'">'+b[0]+'</div><p style="opacity:.85;font-size:14px">'+b[2]+'</p>').join('')+'<button class="btn mt2" id="o-x">Got it</button>';
+OV.howto=()=>'<h2 style="text-align:left">How to play</h2>'+[['Seek','var(--gold)','Tap a bee in the tray, then tap an open cell. Every number shows the total of the bees touching it. When the bees around a number add up, it caps with honey. A wrong bee stings and costs a heart. Correct bees in a row build flow: +1, +2, +3 honey…'],['Pour','var(--pink)','Each cell is a chute: honey drops in from the top and leaves through its one open lower side, left or right. Tap a cell to switch the side, or tap a funnel to trace its first two cells. Fill every jar with its own colour and count. From World 2, two different base colours meeting in a cell blend (yellow + pink = orange, yellow + blue = green, pink + blue = purple); a mix meeting any other colour spoils the cell. Plan, then press Pour: a failed pour costs a heart.'],['Hearts and honey','var(--red)','You have 3 hearts per level. Finish with 3 hearts for ×2 honey, 2 for ×1.5. Restarting is always free. Boosters and extra hearts make the finish bonus ×1.']].map(b=>'<div class="cap mt2" style="color:'+b[1]+'">'+b[0]+'</div><p style="opacity:.85;font-size:14px">'+b[2]+'</p>').join('')+'<button class="btn mt2" id="o-x">Got it</button>';
 OV.howto_bind=()=>{$('#o-x').onclick=()=>overlay('pause',{})};
 OV.fail=o=>{const a=G.a;return'<div class="c" style="font-size:26px">'+heartsHTML(0,G.maxH)+'</div><div class="cap c mt">'+a.title+'</div><h2>Out of hearts</h2><p class="c" style="opacity:.75">'+(a.mode==='seek'?'You found '+o.found+' of '+o.total+' bees.':'You filled '+o.found+' of '+o.total+' jars.')+' Restarting is free and keeps this board.</p>'+
   ((a.kind==='journey'||a.kind==='seek')&&(G.fails||0)>=2?'<div class="brk mt row" style="padding:14px;border:1px solid rgba(245,178,27,.4)"><div style="font-size:28px">🐝</div><div><div class="cap">Helper bee unlocked</div><div style="font-size:12.5px">Second miss on this level. Next try starts with one '+(a.mode==='seek'?'bee already placed':'cell already set')+' for you.</div></div></div>':'')+
