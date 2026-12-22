@@ -53,6 +53,7 @@ nav button b{font-size:18px;line-height:1}
 nav button.on{color:var(--ink)}
 nav button.on b{background:#FCE7B0;border-radius:10px;padding:0 10px}
 nav button{position:relative}.newtag{position:absolute;top:0;left:calc(50% + 8px);background:var(--pink);color:var(--ink);font-size:8.5px;font-weight:800;border-radius:6px;padding:1px 4px}
+.dot{position:absolute;top:2px;left:calc(50% + 14px);width:12px;height:12px;border-radius:50%;background:var(--gold);border:2px solid var(--deep)}
 .navtip{position:fixed;bottom:200px;left:50%;transform:translateX(-50%);width:250px;z-index:6;background:var(--ink);color:var(--cream);border-radius:14px;padding:10px 14px;font-size:13px;font-weight:600;text-align:center;line-height:1.35}
 /* play */
 .hdr{display:flex;align-items:center;gap:10px;margin-bottom:10px}
@@ -110,7 +111,7 @@ nav button{position:relative}.newtag{position:absolute;top:0;left:calc(50% + 8px
 .node small{font-size:9px;font-weight:700;color:var(--deep)}
 .hive{position:absolute;left:50%;transform:translateX(-50%);text-align:center;font-size:12px;font-weight:800}
 .hive span{display:block;font-size:38px;line-height:1}
-.mapfoot{position:fixed;bottom:64px;width:100%;padding:10px 18px;z-index:4;background:linear-gradient(transparent,var(--meadow) 30%)}
+.mapfoot{position:fixed;left:0;bottom:64px;width:100%;padding:10px 18px;z-index:4;background:linear-gradient(transparent,var(--meadow) 30%)}
 .side{position:fixed;top:130px;right:10px;z-index:4;display:flex;flex-direction:column;gap:14px;align-items:center}
 .side button{background:#fff;width:44px;height:44px;border-radius:50%;font-size:18px;box-shadow:0 2px 0 var(--line)}
 .side label{display:block;font-size:10px;font-weight:700;color:var(--muted);text-align:center}
@@ -119,6 +120,17 @@ nav button{position:relative}.newtag{position:absolute;top:0;left:calc(50% + 8px
 .bee-c{background:#fff;border-radius:16px;padding:8px 4px;text-align:center;font-size:10px;font-weight:700;cursor:pointer;box-shadow:0 1px 0 var(--line)}
 .bee-c.lock{background:#F4EFE1;color:#A89B7A}
 .slot{aspect-ratio:1;border:2px dashed #C9BE9E;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--muted);text-align:center}
+.setbar{display:flex;gap:4px;margin-top:6px}.setbar i{flex:1;height:8px;border-radius:4px;background:#D7CCB0}.setbar i.on{background:var(--gold)}.setbar.full i{background:var(--green)}
+.setpay{display:inline-flex;align-items:center;gap:5px;min-height:34px;color:var(--deep);font-size:13px;font-weight:800;white-space:nowrap}.setpay.got{color:var(--green)}
+.claim{flex:none;gap:5px;white-space:nowrap;animation:glow 1s ease-in-out infinite alternate}.claim .wax{background:var(--ink)}
+@keyframes glow{from{box-shadow:0 2px 0 var(--deep),0 0 0 0 rgba(245,178,27,.7)}to{box-shadow:0 2px 0 var(--deep),0 0 14px 5px rgba(245,178,27,.7)}}
+@media (prefers-reduced-motion:reduce){.claim{animation:none;box-shadow:0 2px 0 var(--deep),0 0 10px 4px rgba(245,178,27,.6)}}
+.side>div{text-align:center}.side .rush{position:relative;background:#FFE3EC}.rushpill{display:block;background:var(--ink);color:var(--cream);font-size:9.5px;font-weight:800;border-radius:99px;padding:1px 6px;margin-top:2px;text-align:center}
+.side .dot{top:-2px;left:auto;right:-2px}
+.rushbar{display:block;width:100%;background:rgba(255,244,218,.06);color:var(--cream);padding:9px 14px 11px;border-radius:16px;font-size:12.5px;text-align:left}.rushbar .row b{color:var(--gold)}.rushbar .bar i{background:var(--pink)}
+.rushtrack{position:relative;height:12px;border-radius:6px;background:var(--line)}.rushtrack>i{display:block;height:100%;border-radius:6px;background:var(--pink)}
+.rushtrack s{position:absolute;top:-3px;width:18px;height:18px;margin-left:-18px;border-radius:50%;background:#fff;border:3px solid #D7CCB0}.rushtrack s.on{border-color:var(--pink)}
+.rushrow{display:flex;align-items:center;gap:12px;min-height:58px;padding:7px 0;border-bottom:1px solid var(--line)}.rushrow .ic{flex:none;width:42px;height:42px;border-radius:50%;background:#F4EFE1;display:flex;align-items:center;justify-content:center;font-size:18px}.rushrow.on .ic{background:#FFE3EC}
 .sw{width:46px;height:28px;border-radius:99px;background:#D7CCB0;position:relative;flex:none}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
 .sw.on{background:var(--green)}.sw.on::after{left:21px}
@@ -395,31 +407,69 @@ const BEES=[
 ].map(a=>({id:a[0],name:a[1],short:a[2],tier:a[3],cost:a[4],tint:a[5],fact:a[6],crown:!!a[7],how:a[8]}));
 const BEE=Object.fromEntries(BEES.map(b=>[b.id,b]));
 const rate=b=>TIERS.find(t=>t.id===b.tier).rate;
-const SLOTS=4;
+// Four hive slots, and a fifth once World 3 is open (World 2 finished and its gate passed).
+const maxSlots=()=>D.open_world>=3?5:4;
+// Set bonuses pay wax, never honey: honey opens world gates, so paying it here would let players buy their way past them.
+// Whether a set is ready is worked out from the bees owned, so saves that already hold a full set can claim it too.
+function setInfo(id){const t=TIERS.find(t=>t.id===id),m=BEES.filter(b=>b.tier===id),have=m.filter(b=>D.bees[b.id]).length,full=have===m.length,claimed=!!D.set_claimed[id];
+  return{id,bonus:t.bonus,have,total:m.length,full,claimed,ready:t.bonus>0&&full&&!claimed}}
+function claimSet(id){const s=setInfo(id);if(!s.ready)return 0;D.set_claimed[id]=true;D.wax+=s.bonus;persist();return s.bonus}
+const setWaiting=()=>TIERS.some(t=>setInfo(t.id).ready);
 
 // modules/save.lua (localStorage instead of sys.save; no account fields)
 const KEY='hivejourney.demo.v2';
-// open_world: worlds a save had already reached before the gates were raised stay open.
+// open_world: the highest world opened so far. Older saves start from the world they had already reached.
 function fresh(){return{v:2,started:false,level:1,open_world:1,best:{},hearts_left:{},fails:{},free_honey:0,free_best:{seek:0,pour:0},free_run:{seek:0,pour:0},
-  wax:120,boosters:{scout:3,freeze:1,cutter:1},bees:{meadow:true},housed:['meadow'],tray_look:'meadow',wax_collected_day:-1,
+  wax:120,boosters:{scout:3,freeze:1,cutter:1},bees:{meadow:true},set_claimed:{},housed:['meadow'],tray_look:'meadow',wax_collected_day:-1,
   daily:{},streak:0,streak_day:-1,chambers:{},jelly:0,week:-1,week_honey:0,settings:{sound:true,vibration:true},tut:{pour:false,seek:false},free_booster_day:-1,
-  seek:{level:1,best:{},hearts_left:{},fails:{}}}}
+  seek:{level:1,best:{},hearts_left:{},fails:{}},rush:{week:-1,preview:false,nectar:0,claimed:{}}}}
 let D=fresh();
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.v===2){D={...fresh(),...s};if(!s.open_world)D.open_world=J.worldOf(D.level)}}catch(e){}
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
 function rollWeek(){const w=weekNo();if(D.week!==w){D.week=w;D.week_honey=0}}
 rollWeek();
 const jar=()=>D.free_honey+Object.values(D.best).reduce((a,b)=>a+b,0)+Object.values(D.seek.best).reduce((a,b)=>a+b,0);
+// A world stays open once its gate has been passed, however the honey was earned, so raising the gates later can't lock it again.
+function openWorlds(){const w=J.worldOf(D.level);if(w>D.open_world&&jar()>=J.gate(w-1))D.open_world=w}
+openWorlds();
 function journeyClear(L,honey,hearts){const k=String(L),old=D.best[k]||0,gain=Math.max(0,honey-old);
-  if(honey>old){D.best[k]=honey;D.hearts_left[k]=hearts}D.fails[k]=0;const wax=J.wax(hearts);D.wax+=wax;rollWeek();D.week_honey+=gain;if(L>=D.level)D.level=L+1;persist();return[gain,wax]}
+  if(honey>old){D.best[k]=honey;D.hearts_left[k]=hearts}D.fails[k]=0;const wax=J.wax(hearts);D.wax+=wax;rollWeek();D.week_honey+=gain;if(L>=D.level)D.level=L+1;openWorlds();persist();return[gain,wax]}
 function journeyFail(L){const k=String(L);D.fails[k]=(D.fails[k]||0)+1;persist();return D.fails[k]}
 function seekClear(n,honey,hearts){const T=D.seek,k=String(n),old=T.best[k]||0,gain=Math.max(0,honey-old);
-  if(honey>old){T.best[k]=honey;T.hearts_left[k]=hearts}T.fails[k]=0;const wax=J.wax(hearts);D.wax+=wax;rollWeek();D.week_honey+=gain;if(n>=T.level)T.level=n+1;persist();return[gain,wax]}
+  if(honey>old){T.best[k]=honey;T.hearts_left[k]=hearts}T.fails[k]=0;const wax=J.wax(hearts);D.wax+=wax;rollWeek();D.week_honey+=gain;if(n>=T.level)T.level=n+1;openWorlds();persist();return[gain,wax]}
 function seekFail(n){const k=String(n);D.seek.fails[k]=(D.seek.fails[k]||0)+1;persist();return D.seek.fails[k]}
 function dailyClear(m,honey){const day=J.day(),k=String(day);const rec=D.daily[k]=D.daily[k]||{};if(rec[m]!=null)return[0,0];rec[m]=honey;
   if(D.streak_day!==day){D.streak=D.streak_day===day-1?D.streak+1:1;D.streak_day=day;if(D.streak>=7)D.bees.clockwork=true}
-  D.free_honey+=honey;D.wax+=15;rollWeek();D.week_honey+=honey;persist();return[honey,15]}
+  D.free_honey+=honey;D.wax+=15;rollWeek();D.week_honey+=honey;openWorlds();persist();return[honey,15]}
 function chamberClear(n){const k=weekNo()+':'+n;if(D.chambers[k])return 0;D.chambers[k]=true;const jelly=75+25*n;D.jelly+=jelly;if(Object.keys(D.chambers).length>=5)D.bees.crystal=true;persist();return jelly}
+
+// Nectar Rush: a weekend event, Friday 00:00 to Sunday 23:59 UTC. weekNo() turns over on Monday 00:00 UTC, so one
+// weekend always falls inside one week number. The Settings preview runs it on weekdays, for this demo only, and keeps
+// its own progress so that nothing earned in a preview counts towards the real weekend.
+const RUSH_GOAL=300;
+const RUSH=[
+  {at:60,icon:'💡',boosters:{scout:1},text:'+1 Scout'},
+  {at:130,icon:'<span class="wax"></span>',wax:80,text:'+80 wax'},
+  {at:210,icon:'✂❄',boosters:{cutter:1,freeze:1},text:'+1 Wax Cutter, +1 Honey Freeze'},
+  {at:300,bee:'sprite',wax:250,text:'Pollen Sprite Bee'}]; // pays the wax instead when the bee is already owned
+const rushWeekend=()=>[5,6,0].includes(new Date().getUTCDay());
+const rushPreview=()=>!!D.settings.rush_preview&&!rushWeekend();
+const rushActive=()=>rushWeekend()||rushPreview();
+const rushEnds=()=>(1767225600+(weekNo()*7+4)*86400)*1000; // the coming Monday, 00:00 UTC
+const rushReward=m=>m.bee&&D.bees[m.bee]?'+'+m.wax+' wax':m.text;
+const rushReady=()=>RUSH.filter(m=>D.rush.nectar>=m.at&&!D.rush.claimed[m.at]);
+function rushPay(m){const t=rushReward(m);D.rush.claimed[m.at]=t; // what was paid, so the row can still say it
+  if(m.bee&&!D.bees[m.bee])D.bees[m.bee]=true;else if(m.wax)D.wax+=m.wax;
+  for(const k in m.boosters||{})D.boosters[k]+=m.boosters[k];
+  return t}
+// Starts a fresh track when the week changes. Rewards that were reached but not claimed are paid first, so none are lost.
+function rushRoll(){const week=weekNo(),preview=rushPreview();if(D.rush.week===week&&D.rush.preview===preview)return;
+  const paid=rushReady().map(rushPay);D.rush={week,preview,nectar:0,claimed:{}};persist();
+  if(paid.length)toast('Nectar Rush rewards added: '+paid.join(', '))}
+// Every Journey, Seek or Daily win counts, replays too: 10 nectar a heart kept, half as much again on a boss.
+function rushEarn(hearts,boss){rushRoll();if(!rushActive())return 0;const old=D.rush.nectar;
+  D.rush.nectar=Math.min(RUSH_GOAL,old+hearts*10*(boss?1.5:1));persist();return D.rush.nectar-old}
+function rushClaim(at){rushRoll();const m=rushReady().find(m=>m.at===at);if(!m)return'';const t=rushPay(m);persist();return t}
 const chamberCleared=n=>!!D.chambers[weekNo()+':'+n];
 const dailyDone=m=>{const r=D.daily[String(J.day())];return r?r[m]:null};
 
@@ -465,6 +515,14 @@ const fmt=n=>n.toLocaleString('en-US');
 const starsHTML=n=>'<span class="stars">'+'★'.repeat(n||0)+'<i>'+'★'.repeat(3-(n||0))+'</i></span>';
 const heartsHTML=(h,max)=>'<span class="hearts" aria-label="'+h+' hearts">'+'♥'.repeat(Math.max(0,h))+'<i>'+'♥'.repeat(Math.max(0,max-h))+'</i></span>';
 const hexPts=(x,y,R,flat)=>{let s='';for(let k=0;k<6;k++){const a=Math.PI/180*(60*k+(flat?0:-90));s+=(x+R*Math.cos(a)).toFixed(1)+','+(y+R*Math.sin(a)).toFixed(1)+' '}return s};
+/* Wet shine on a honey-filled hexagon: a soft sheen over the top that is gone by mid-cell, and one curved glint with a
+   droplet at the upper left. Only white, and only the upper part, so the honey colour below stays exact.
+   The game draws the same shapes from assets/images/hex_gloss.png (hex_gloss in game/tools/make_assets.py). */
+const GLOSS_DEF='<linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset=".28" stop-color="#fff" stop-opacity=".16"/><stop offset=".52" stop-color="#fff" stop-opacity="0"/></linearGradient>';
+function glossSVG(x,y,R){const q=(a,b)=>(x+a*R).toFixed(1)+' '+(y+b*R).toFixed(1);
+  return'<g class="gloss" pointer-events="none"><polygon points="'+hexPts(x,y,R*.88)+'" fill="url(#gloss)"/>'+
+    '<path d="M'+q(-.6,-.1)+'Q'+q(-.61,-.36)+' '+q(-.33,-.52)+'" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="'+(R*.1).toFixed(1)+'" stroke-linecap="round"/>'+
+    '<circle cx="'+(x-.13*R).toFixed(1)+'" cy="'+(y-.635*R).toFixed(1)+'" r="'+(R*.055).toFixed(1)+'" fill="#fff" fill-opacity=".8"/></g>'}
 function beeSVG(x,y,s,tint,crown){tint=tint||'#F5B21B';const k=s/40;
   return '<g transform="translate('+x.toFixed(1)+','+y.toFixed(1)+') scale('+k.toFixed(3)+')" pointer-events="none">'+
   '<ellipse cx="-7" cy="-11" rx="8" ry="11" fill="#fff" opacity=".85" transform="rotate(-25 -7 -11)"/><ellipse cx="7" cy="-11" rx="8" ry="11" fill="#fff" opacity=".85" transform="rotate(25 7 -11)"/>'+
@@ -479,7 +537,7 @@ const jarChip=()=>'<span class="chip"><span class="drop">●</span>'+fmt(jar())+
 const SEEK_NUDGE_LEVEL=3;
 const seekIsNew=()=>D.level>SEEK_NUDGE_LEVEL&&!D.seek_seen&&D.seek.level===1;
 function nav(on){const t=[['map','⬡','Journey'],['bees','🐝','Bees'],['seekgame','⬢','Seek'],['chambers','♛','Chambers'],['ranks','▮','Ranks']];
-  return '<nav>'+t.map(x=>'<button data-go="'+x[0]+'" class="'+(x[0]===on?'on':'')+'"><b>'+x[1]+'</b>'+x[2]+(x[0]==='seekgame'&&seekIsNew()?'<span class="newtag">NEW</span>':'')+'</button>').join('')+'</nav>'}
+  return '<nav>'+t.map(x=>'<button data-go="'+x[0]+'" class="'+(x[0]===on?'on':'')+'"'+(x[0]==='bees'&&setWaiting()?' aria-label="Bees, set bonus ready to claim"':'')+'><b>'+x[1]+'</b>'+x[2]+(x[0]==='seekgame'&&seekIsNew()?'<span class="newtag">NEW</span>':'')+(x[0]==='bees'&&setWaiting()?'<span class="dot"></span>':'')+'</button>').join('')+'</nav>'}
 function bindGo(){APP.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{sfx('tap');go(b.dataset.go)})}
 
 /* ===== Router ===== */
@@ -520,7 +578,7 @@ SCR.splash={dark:true,build(){
   '<p class="c note mt"><span class="demo-tag">OFFLINE DEMO</span> No account or server. Progress is saved in this browser only.</p></div>';
   $('#play').onclick=()=>{sfx('tap');if(!D.started){D.started=true;persist()}go('map')}}};
 
-SCR.map={build(){
+SCR.map={build(){rushRoll();
   const cur=D.level,w=J.worldOf(cur);const first=(w-1)*15+1,last=w*15;
   const H=1600,SPC=92;let nodes='',dots='';const pos=L=>{const k=L-first;return[46+28*Math.sin(k*0.95),H-200-k*SPC]};
   for(let L=first;L<=last;L++){const[x,y]=pos(L),m=J.mode(L),b=D.best[String(L)],done=b!==undefined,isCur=L===cur;
@@ -531,7 +589,7 @@ SCR.map={build(){
   APP.innerHTML='<div class="scr" style="padding-bottom:0"><div class="top">'+jarChip()+waxChip()+'<span class="sp"></span><button class="ico" data-go="settings" aria-label="Settings">⚙</button></div>'+
   '<div class="cap">World '+w+' · Levels '+first+'–'+last+'</div><h1 style="font-size:28px">'+J.worldName(w)+'</h1>'+
   '<div class="note"><span style="color:var(--pink)">●</span> Pour &nbsp;<span style="color:#E39A0C">●</span> Boss</div>'+
-  '<div class="side"><div><button data-go="chambers">♛</button><label>Chambers</label></div><div><button data-go="daily">📅</button><label>Daily</label></div><div><button data-go="shop">🛒</button><label>Shop</label></div></div>'+
+  '<div class="side">'+(rushActive()?'<div><button class="rush" id="rush" aria-label="Nectar Rush, '+D.rush.nectar+' of '+RUSH_GOAL+' nectar'+(rushReady().length?', reward ready':'')+'">🌸'+(rushReady().length?'<span class="dot"></span>':'')+'</button><label>Rush</label><span class="rushpill">'+D.rush.nectar+'/'+RUSH_GOAL+'</span></div>':'')+'<div><button data-go="chambers">♛</button><label>Chambers</label></div><div><button data-go="daily">📅</button><label>Daily</label></div><div><button data-go="shop">🛒</button><label>Shop</label></div></div>'+
   '<div class="path" id="path"><div class="hive" style="top:20px"><span>🏠</span>'+J.worldName(w+1)+' hive · <button class="chip" id="gatechip" style="font-size:12px">'+(open?'open':fmt(Math.min(jar(),gate))+'/'+fmt(gate))+'</button></div>'+dots+nodes+'</div>'+
   '<div class="mapfoot">'+(w>1?'<div class="row note" style="margin-bottom:6px"><button class="btn white sm" id="prevw" style="box-shadow:none">◀ World '+(w-1)+'</button></div>':'')+
   '<button class="btn" id="playcur">'+(g?'Fill the hive to continue':'Play level '+cur)+'<small></small></button><div class="c note" style="margin-top:6px">'+(g?fmt(J.gate(w-1)-jar())+' honey to go':upcoming(cur))+'</div></div></div>'+nav('map');
@@ -540,6 +598,7 @@ SCR.map={build(){
   bindGo();
   APP.querySelectorAll('.node').forEach(b=>b.onclick=()=>{const L=+b.dataset.l;sfx('tap');if(L<=D.level)startJourney(L);else toast('Clear level '+D.level+' first.')});
   $('#playcur').onclick=()=>{sfx('tap');if(g)overlay('gate',{w:w-1},true);else startJourney(cur)};
+  if($('#rush'))$('#rush').onclick=()=>{sfx('tap');overlay('rush',{},true)};
   $('#gatechip').onclick=()=>overlay('gate',{w},true);
   if($('#prevw'))$('#prevw').onclick=()=>go('mapw',{w:w-1});
   const c=APP.querySelector('.node.cur');if(c)setTimeout(()=>c.scrollIntoView({block:'center'}),0)}};
@@ -564,7 +623,7 @@ function finishWin(honey,raw,bonus,hearts){const a=G.a;let gain=honey,wax=J.wax(
   else if(a.kind==='seek')[gain,wax]=seekClear(a.N,honey,hearts);
   else if(a.kind==='daily')[gain,wax]=dailyClear(a.mode,honey);
   else{const jelly=chamberClear(a.chamber);go('win',{a,honey:0,jelly,hearts,raw,bonus,wax:0,gain:0});return}
-  go('win',{a,honey,raw,bonus,hearts,wax,gain})}
+  go('win',{a,honey,raw,bonus,hearts,wax,gain,nectar:rushEarn(hearts,!!a.boss)})}
 function finishFail(found,total){if(G.a.kind==='journey')G.fails=journeyFail(G.a.L);else if(G.a.kind==='seek')G.fails=seekFail(G.a.N);sfx('fail');overlay('fail',{found,total})}
 function tutSkip(mode,text){const b=document.createElement('button');b.className='skip';b.textContent='Skip tutorial';b.onclick=()=>{tutEnd(mode);say(text)};APP.querySelector('.scr').appendChild(b)}
 function tutEnd(mode){G.tut=null;D.tut[mode]=true;persist();const s=APP.querySelector('.skip');if(s)s.remove();APP.querySelectorAll('.tutbtn').forEach(e=>e.classList.remove('tutbtn'))}
@@ -599,7 +658,7 @@ function seekBuild(a){const S=Seek.new(a.n,a.opt,a.wk);G.S=S;S.hearts=G.maxH;
 function seekSel(){const l=Seek.trayList(G.S);if(!G.sel||!(G.S.tray[G.sel]>0))G.sel=l[0]}
 function seekTutNext(){const T=G.tut;if(!T)return;const t=T.order.find(i=>!G.S.placed[i]);if(t===undefined){tutEnd('seek');return}
   T.target=t;T.step++;G.sel=G.S.P.solution[t];say(SEEK_TIPS[Math.min(T.step,3)-1])}
-function seekRender(){const S=G.S,P=S.P,R=G.R;let s='';
+function seekRender(){const S=G.S,P=S.P,R=G.R;let s='<defs>'+GLOSS_DEF+'</defs>';
   P.cells.forEach((c,i)=>{const[x,y]=G.xy[i],t=P.types[i];
     if(t==='s'){const p=S.placed[i],dead=S.dead[i];
       s+='<g data-i="'+i+'" style="cursor:pointer"><polygon points="'+hexPts(x,y,R-2)+'" fill="'+(dead?'#0B0703':p?'#E39A0C':'#3A2A14')+'" '+(G.flashI===i?'stroke="#F2545B" stroke-width="3"':'')+'/>';
@@ -607,7 +666,7 @@ function seekRender(){const S=G.S,P=S.P,R=G.R;let s='';
       if(p){s+=beeSVG(x,y-2,G.cw*.62,G.look.tint,p===5);s+='<circle cx="'+(x+G.cw*.24)+'" cy="'+(y+R*.5)+'" r="'+(G.cw*.15)+'" fill="#1C1408"/><text x="'+(x+G.cw*.24)+'" y="'+(y+R*.5+G.cw*.065)+'" text-anchor="middle" font-size="'+(G.cw*.19)+'" font-weight="800" fill="#fff">'+(p===5?'Q':p)+'</text>'}
       s+='</g>'}
     else{const done=t==='c'&&Seek.sum(S,i)===P.targets[i];
-      s+='<polygon points="'+hexPts(x,y,R-2)+'" fill="'+(done?'#F5B21B':t==='c'?'#FFF1D0':'#C9A15A')+'" opacity="'+(t==='b'?.55:1)+'"/>';
+      s+='<polygon points="'+hexPts(x,y,R-2)+'" fill="'+(done?'#F5B21B':t==='c'?'#FFF1D0':'#C9A15A')+'" opacity="'+(t==='b'?.55:1)+'"/>';if(done)s+=glossSVG(x,y,R-2);
       if(t==='c')s+='<text x="'+x+'" y="'+(y+G.cw*.15)+'" text-anchor="middle" font-size="'+(G.cw*.42)+'" font-weight="900" fill="'+(done?'#1C1408':'#1C1408')+'" opacity="'+(done?.55:1)+'">'+P.targets[i]+'</text>'}});
   if(G.tut&&G.tut.target!==undefined){const[x,y]=G.xy[G.tut.target];s+='<polygon class="tut" points="'+hexPts(x,y,R*1.1)+'" fill="none" stroke="#F5B21B" stroke-width="4" pointer-events="none"/>'}
   $('#svg').innerHTML=s;
@@ -758,7 +817,10 @@ function funnelTrace(k){const S=G.S,P=S.P;if(G.busy||G.tut||S.status!=='play')re
   const d='M'+pts.map(q=>q.map(v=>v.toFixed(1)).join(' ')).join('L'),W=Math.max(4,G.R*.24),g=document.createElementNS('http://www.w3.org/2000/svg','g');
   g.id='trace';g.setAttribute('pointer-events','none');
   g.innerHTML='<path pathLength="100" d="'+d+'" stroke="#1C1408" stroke-width="'+(W+3.5)+'"/><path pathLength="100" d="'+d+'" stroke="'+COLS[P.potCol[k]]+'" stroke-width="'+W+'"/>';
-  $('#svg').appendChild(g);sfx('tap');g.addEventListener('animationend',e=>{if(e.target===g)g.remove()})}
+  $('#svg').appendChild(g);sfx('tap');
+  // the trail of a failed pour steps back while the trace plays, so the two lines don't read as one
+  const tr=$('#trail');if(tr)tr.setAttribute('opacity',.2);
+  g.addEventListener('animationend',e=>{if(e.target!==g)return;g.remove();if(tr)tr.setAttribute('opacity',tr.classList.contains('stale')?.35:1)})}
 function pourTap(r,i){const S=G.S;if(G.busy)return;const key=r+','+i;G.glow=null;
   if(G.tut&&!(G.tut.kind==='cell'&&G.tut.key===key)){say(G.tut.kind==='pour'?'Now press Pour.':'Tap the glowing cell.');return}
   if(Pour.turn(S,r,i)){sfx('turn');if(G.tut)pourTutNext();else if(G.trail)say(G.trail.msg,true);else say(POUR_MSG)}
@@ -802,11 +864,14 @@ function honeyFlow(sim,sp,got){const S=G.S,P=S.P,R=G.R,NS='http://www.w3.org/200
       if(r>=P.rows){(jars[i]=jars[i]||{m:0,t:r*ST}).m++;end=Math.max(end,(r+1)*ST);break}
       const c=cells[key]||(cells[key]={r,x:G.cx(r)(i),y:G.cy(r),ins:[],out:col,m:0,dead:r===stop});c.m++;c.out=col;if(!c.ins.includes(pc))c.ins.push(pc);
       end=Math.max(end,(r+2)*ST);pc=col;prev=key}});
-  const defs=mk('defs',{},lc),W=Math.max(3.5,R*.22);let id=0;
+  const defs=mk('defs',{},lc),W=Math.max(3.5,R*.22);let id=0;defs.innerHTML=GLOSS_DEF;
   for(const key in cells){const q=cells[key],cid='hc'+id,gid='hg'+id++;const cp=mk('clipPath',{id:cid},defs);mk('polygon',{points:hexPts(q.x,q.y,R+.6)},cp);
     q.mix=q.ins.length>1;q.t0=q.r*ST;q.t1=q.t0+ST;q.t2=q.t1+ST;
     if(q.mix){q.gr=mk('linearGradient',{id:gid},defs);q.s=q.ins.slice(0,2).map((c,j)=>mk('stop',{offset:j?'.62':'.38','stop-color':c},q.gr))}
-    q.el=mk('path',{fill:q.mix?'url(#'+gid+')':q.out,'clip-path':'url(#'+cid+')'},lc)}
+    q.el=mk('path',{fill:q.mix?'url(#'+gid+')':q.out,'clip-path':'url(#'+cid+')'},lc);
+    // the shine: a bright line that rides on the liquid's surface, and the gloss that shows once the cell is nearly full
+    q.sf=mk('path',{fill:'none',stroke:'#fff','stroke-opacity':'.5','stroke-width':Math.max(1.2,R*.07).toFixed(1),'clip-path':'url(#'+cid+')'},lc);
+    q.gl=mk('g',{opacity:0},lc);q.gl.innerHTML=glossSVG(q.x,q.y,R)}
   for(const sk in segs){const g=segs[sk],[a,b]=[g.from,g.to],mid=[(a[0]+b[0])/2,(a[1]+b[1])/2],lip=[mid[0],Math.max(mid[1],a[1]+R*.55)];
     // a curved ribbon: leaves the cell it drains, over the lip of the open edge, down into the next one
     const d='M'+a[0].toFixed(1)+' '+a[1].toFixed(1)+'Q'+lip[0].toFixed(1)+' '+lip[1].toFixed(1)+' '+b[0].toFixed(1)+' '+b[1].toFixed(1);
@@ -825,9 +890,12 @@ function honeyFlow(sim,sp,got){const S=G.S,P=S.P,R=G.R,NS='http://www.w3.org/200
       g.el.setAttribute('stroke-dasharray',(h-tl).toFixed(1)+' '+(g.L*3).toFixed(0));g.el.setAttribute('stroke-dashoffset',(-tl).toFixed(1))}
     for(const key in cells){const q=cells[key];let lv;
       if(t<q.t1)lv=settle(cl((t-q.t0-ST*HF.FILL)/(ST*(1-HF.FILL)+ST*.25)));else lv=q.dead?1:1-ease(cl((t-q.t1-ST*HF.DRAIN)/(ST*(1-HF.DRAIN))));
-      if(lv<=0){q.el.setAttribute('d','');continue}
+      if(lv<=0){q.el.setAttribute('d','');q.sf.setAttribute('d','');q.gl.setAttribute('opacity',0);continue}
       const y0=q.y+R+2,top=q.y+R-lv*2*R,still=t>q.t1?.15:1,wob=(Math.sin(t/240+q.x)*R*.05+R*.07)*still*(lv<1?1:.5),Lx=q.x-R-2,Rx=q.x+R+2;
       q.el.setAttribute('d','M'+Lx+' '+top.toFixed(1)+'Q'+q.x+' '+(top-wob).toFixed(1)+' '+Rx+' '+top.toFixed(1)+'L'+Rx+' '+y0+'L'+Lx+' '+y0+'Z');
+      const dim=q.dead?1-.8*ease(cl((t-q.t1)/ST)):1; // spoiled honey loses its shine as it turns murky
+      q.sf.setAttribute('d','M'+Lx+' '+(top+R*.05).toFixed(1)+'Q'+q.x+' '+(top-wob+R*.05).toFixed(1)+' '+Rx+' '+(top+R*.05).toFixed(1));q.sf.setAttribute('opacity',(dim*cl((1-lv)/.12)).toFixed(2));
+      q.gl.setAttribute('opacity',(dim*ease(cl((lv-.7)/.3))).toFixed(2));
       if(q.mix){// two colours side by side, swirling, then blending into the mix (or turning murky if they can't mix)
         const u=ease(cl((t-q.t0-ST*.35)/(ST*1.15))),ang=(t-q.t0)/260,c0=q.dead?'#3A2A14':q.out;
         q.gr.setAttribute('x1',(.5-.5*Math.cos(ang)).toFixed(3));q.gr.setAttribute('y1',(.5-.5*Math.sin(ang)).toFixed(3));q.gr.setAttribute('x2',(.5+.5*Math.cos(ang)).toFixed(3));q.gr.setAttribute('y2',(.5+.5*Math.sin(ang)).toFixed(3));
@@ -859,6 +927,7 @@ SCR.boss_intro={dark:true,build(a){const L=a.L,w=J.worldOf(L);
   '<button class="btn mt2" id="go">Start boss</button></div>';bindGo();$('#go').onclick=()=>{sfx('tap');startBoss(L)}}};
 
 /* ----- Level clear ----- */
+const rushBar=n=>'<button class="rushbar mt" id="rushbar"><span class="row"><span>🌸 Nectar Rush · '+D.rush.nectar+' / '+RUSH_GOAL+(n?' (+'+n+')':'')+'</span><span class="sp"></span>'+(rushReady().length?'<b>Claim reward ›</b>':'')+'</span><span class="bar" style="display:block;margin-top:6px"><i style="width:'+D.rush.nectar/RUSH_GOAL*100+'%"></i></span></button>';
 SCR.win={dark:true,build(o){const a=o.a;sfx('win');
   // Next level goes straight on, the way the best level-based games do; the map is one tap away.
   const nextUp=a.kind==='journey'&&!gated(a.L+1)&&a.L+1<=D.level?()=>startJourney(a.L+1):a.kind==='seek'&&a.N+1<=D.seek.level?()=>startSeek(a.N+1):null;const mode=a.boss?'Boss':a.mode==='seek'?'Seek':'Pour';
@@ -872,9 +941,11 @@ SCR.win={dark:true,build(o){const a=o.a;sfx('win');
   (o.gain<o.honey&&(a.kind==='journey'||a.kind==='seek')?'<p class="note c">Your best here was higher, so only the improvement (+'+o.gain+') goes in the jar.</p>':'')+
   gate+'<p class="note">Weekly hive score: '+fmt(D.week_honey+D.jelly)+'</p>'+
   (a.kind==='journey'&&seekIsNew()&&a.L<=SEEK_NUDGE_LEVEL+2?'<p class="c" style="margin:10px 0 0;font-size:13px">Want a change of pace? <button data-go="seekgame" style="background:none;color:var(--gold);padding:10px 4px;text-decoration:underline">Try Seek</button></p>':'')+
+  (o.nectar>0||(a.kind!=='chamber'&&rushActive()&&rushReady().length)?rushBar(o.nectar):'')+
   '<button class="btn mt" id="cont">'+(nextUp?'Next level ▶':'Continue')+'</button><div class="row mt"><button class="btn gho sp" id="rep">↻ Replay</button><button class="btn gho sp" id="tomap">'+(a.kind==='seek'?'⬢ Seek levels':'⬡ Map')+'</button></div></div>';
   bindGo();$('#cont').onclick=()=>{sfx('tap');if(nextUp)nextUp();else afterWin(a)};$('#tomap').onclick=()=>afterWin(a);
-  if(a.kind!=='chamber'||o.jelly)for(let k=0;k<40;k++){const c=document.createElement('i');c.className='confetti';c.style.left=(Math.random()*100)+'%';c.style.background=COLS[k%6];c.style.animationDuration=(1.6+Math.random()*1.6)+'s';c.style.animationDelay=(Math.random()*.6)+'s';APP.querySelector('.scr').appendChild(c);after(3800,()=>c.remove())}$('#rep').onclick=()=>replay(a);
+  if($('#rushbar'))$('#rushbar').onclick=()=>{sfx('tap');overlay('rush',{},true)};
+  if(a.kind!=='chamber'||o.jelly)confetti();$('#rep').onclick=()=>replay(a);
   const dbl=$('#dbl');if(dbl)dbl.onclick=()=>{if(o.doubled||!o.wax)return;o.doubled=true;D.wax+=o.wax;persist();sfx('coin');$('#waxv').textContent='+'+o.wax*2;dbl.disabled=true;toast('Wax doubled (the game shows a rewarded video here)')}}};
 
 /* ----- Hub screens (ui/screens/hub.lua) ----- */
@@ -923,39 +994,51 @@ SCR.settings={build(){const st=D.settings;
   const sw=(k,l,sub)=>'<div class="row" style="padding:10px 0"><div class="sp"><b>'+l+'</b>'+(sub?'<div class="note">'+sub+'</div>':'')+'</div><button class="sw'+(st[k]?' on':'')+'" data-s="'+k+'" aria-label="'+l+'"></button></div>';
   APP.innerHTML='<div class="scr">'+back()+'</div><div class="cap">Account and app</div><h1 style="font-size:28px">Settings</h1>'+
   '<div class="card">'+sw('sound','Sound')+sw('vibration','Vibration','On phones that support it')+'</div>'+
+  '<div class="card">'+sw('rush_preview','Preview Nectar Rush','<span class="demo-tag">DEMO</span> Runs the weekend event on weekdays, with its own progress')+'</div>'+
   '<div class="card"><button class="btn white" id="tut">Replay tutorials</button><button class="btn white mt" id="reset" style="color:var(--red)">Reset demo progress</button></div>'+
   '<div class="card note"><span class="demo-tag">OFFLINE DEMO</span> Sign-in, account, profile, music and notifications need the app or the server and are left out. Progress lives in this browser\'s storage.</div></div>';
-  bindGo();APP.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{st[b.dataset.s]=!st[b.dataset.s];persist();sfx('tap');go('settings')});
+  bindGo();APP.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{st[b.dataset.s]=!st[b.dataset.s];rushRoll();persist();sfx('tap');go('settings')});
   $('#tut').onclick=()=>{D.tut={pour:false,seek:false};persist();toast('Tutorials will play on the next Journey Pour and Seek level')};
   $('#reset').onclick=()=>{if($('#reset').dataset.c){D=fresh();persist();go('splash')}else{$('#reset').dataset.c=1;$('#reset').textContent='Tap again to erase everything'}}}};
 
 /* ----- Bees (ui/screens/bees.lua) ----- */
 const dailyWax=()=>D.housed.reduce((s,id)=>s+rate(BEE[id]),0);
+function confetti(){for(let k=0;k<40;k++){const c=document.createElement('i');c.className='confetti';c.style.left=(Math.random()*100)+'%';c.style.background=COLS[k%6];c.style.animationDuration=(1.6+Math.random()*1.6)+'s';c.style.animationDelay=(Math.random()*.6)+'s';APP.querySelector('.scr').appendChild(c);after(3800,()=>c.remove())}}
+// Set bonus pieces shared by the Apiary and the bee page
+const setBar=s=>'<div class="setbar'+(s.full?' full':'')+'" role="img" aria-label="'+s.have+' of '+s.total+' bees">'+Array.from({length:s.total},(_,k)=>'<i class="'+(k<s.have?'on':'')+'"></i>').join('')+'</div>';
+const setPay=s=>s.ready?'<button class="btn sm claim" data-claim="'+s.id+'" aria-label="Claim '+s.bonus+' wax for the '+s.id+' set">Claim <span class="wax"></span>+'+s.bonus+'</button>':
+  s.claimed?'<span class="setpay got">✓ Claimed +'+s.bonus+'</span>':'<span class="setpay"><span class="wax"></span>+'+s.bonus+' wax</span>';
+function setCallout(b){const s=setInfo(b.tier);if(!s.bonus)return'';const left=s.total-s.have;
+  const t=s.claimed?'Bonus claimed.':s.ready?'Set complete! Your bonus is ready.':left===1&&!D.bees[b.id]?'Buy this bee to claim +'+s.bonus+' wax.':left+' more '+(left===1?'bee':'bees')+' to claim +'+s.bonus+' wax.';
+  return'<div class="card" id="setcard"><div class="row"><div class="sp"><b>'+s.id+' set: '+s.have+' of '+s.total+'</b><div class="note">'+t+'</div></div>'+setPay(s)+'</div>'+setBar(s)+'</div>'}
+function bindClaim(){APP.querySelectorAll('[data-claim]').forEach(b=>b.onclick=()=>{const id=b.dataset.claim,paid=claimSet(id),y=APP.scrollTop;if(!paid)return;
+  sfx('coin');go(CUR.name,CUR.args);APP.scrollTop=y;confetti();toast(id+' set bonus: +'+paid+' wax')})}
 SCR.bees={build(){const today=J.day(),can=D.wax_collected_day!==today;
   const owned=BEES.filter(b=>D.bees[b.id]),list=owned.concat(BEES.filter(b=>!D.bees[b.id]&&b.cost).sort((x,y)=>x.cost-y.cost)).slice(0,9);
   APP.innerHTML='<div class="scr"><div class="top"><span class="sp"></span>'+waxChip()+'</div><div class="cap">Bee collection</div><h1 style="font-size:28px">Your hive</h1>'+
-  '<div class="card"><div class="row"><b>Hive slots</b><span class="note">'+D.housed.length+' of '+SLOTS+' housed</span><span class="sp"></span><b style="color:var(--deep);font-size:12px">+'+dailyWax()+' wax a day</b></div>'+
-  '<div class="grid5 mt">'+[0,1,2,3].map(k=>{const id=D.housed[k];return id?'<div class="slot" style="border-style:solid;border-color:var(--gold);flex-direction:column">'+beeIcon(BEE[id],40)+'+'+rate(BEE[id])+'/day</div>':'<div class="slot">House a bee</div>'}).join('')+'<div class="slot">🔒<br>After World 2</div></div>'+
+  '<div class="card"><div class="row"><b>Hive slots</b><span class="note">'+D.housed.length+' of '+maxSlots()+' housed</span><span class="sp"></span><b style="color:var(--deep);font-size:12px">+'+dailyWax()+' wax a day</b></div>'+
+  '<div class="grid5 mt">'+Array.from({length:maxSlots()},(_,k)=>{const id=D.housed[k];return id?'<div class="slot" style="border-style:solid;border-color:var(--gold);flex-direction:column">'+beeIcon(BEE[id],40)+'+'+rate(BEE[id])+'/day</div>':'<div class="slot">House a bee</div>'}).join('')+(maxSlots()<5?'<div class="slot">🔒<br>After World 2</div>':'')+'</div>'+
   '<button class="btn mt" id="col" style="min-height:40px;font-size:15px" '+(can?'':'disabled')+'><span class="wax"></span> '+(can?'Collect '+dailyWax()+' wax':'Collected today')+'</button></div>'+
-  '<div class="row mt2"><b class="title" style="font-size:18px">Species</b><span class="note">'+owned.length+' of 20 found</span><span class="sp"></span><button class="note" data-go="apiary" style="background:none;color:var(--deep)">See all in Apiary</button></div>'+
+  '<div class="row mt2"><b class="title" style="font-size:18px">Species</b><span class="note">'+owned.length+' of 20 found</span><span class="sp"></span>'+(setWaiting()?'<button class="btn sm claim" data-go="apiary">Claim set bonus</button>':'<button class="note" data-go="apiary" style="background:none;color:var(--deep)">See all in Apiary</button>')+'</div>'+
   '<div class="grid3 mt">'+list.map(b=>{const own=!!D.bees[b.id],h=D.housed.includes(b.id);return'<div class="bee-c'+(own?'':' lock')+'" data-b="'+b.id+'">'+beeIcon(b,52,own)+'<div>'+b.name+'</div><div class="note" style="font-size:9px">'+b.tier.toUpperCase()+' · +'+rate(b)+' wax a day</div><div style="color:'+(own?'var(--green)':'var(--ink)')+'">'+(own?(h?'✓ Housed':'Owned'):'<span class="wax"></span> '+fmt(b.cost))+'</div></div>'}).join('')+'</div></div>'+nav('bees');
   bindGo();$('#col').onclick=()=>{D.wax+=dailyWax();D.wax_collected_day=today;persist();sfx('coin');go('bees')};
   APP.querySelectorAll('[data-b]').forEach(e=>e.onclick=()=>go('beedetail',{id:e.dataset.b,back:'bees'}))}};
 SCR.apiary={build(){const owned=BEES.filter(b=>D.bees[b.id]).length;
   APP.innerHTML='<div class="scr">'+back('bees')+waxChip()+'</div><div class="cap">Bee collection · '+owned+' of 20</div><h1 style="font-size:28px">Apiary</h1>'+
-  TIERS.map(t=>{const m=BEES.filter(b=>b.tier===t.id),have=m.filter(b=>D.bees[b.id]).length;
-    return'<div class="row mt2"><b class="title" style="font-size:16px">'+t.id+'</b><span class="note">'+(t.bonus?have+' of '+m.length+' · set bonus':'Earned, not bought')+'</span><span class="sp"></span>'+(t.bonus?'<b style="color:var(--deep);font-size:12px">+'+t.bonus+'</b>':'')+'</div><div class="grid5 mt">'+
+  TIERS.map(t=>{const m=BEES.filter(b=>b.tier===t.id),s=setInfo(t.id);
+    return'<div class="row mt2"><b class="title" style="font-size:16px">'+t.id+'</b><span class="note">'+(t.bonus?s.have+' of '+s.total+' · set bonus':'Earned, not bought')+'</span><span class="sp"></span>'+(t.bonus?setPay(s):'')+'</div>'+(t.bonus?setBar(s):'')+'<div class="grid5 mt">'+
     m.map(b=>{const own=!!D.bees[b.id];return'<div class="bee-c'+(own?'':' lock')+'" data-b="'+b.id+'" style="padding:6px 2px">'+beeIcon(b,40,own)+'<div style="font-size:9.5px">'+b.short+'</div><div style="font-size:9px;color:'+(own?'var(--green)':b.cost?'var(--ink)':'var(--lilac)')+'">'+(own?'Yours':b.cost?fmt(b.cost):b.how)+'</div></div>'}).join('')+'</div>'}).join('')+
   '<p class="note c mt2">Tap a bee for its fact card. Crowned bees live in the hive only.</p></div>'+nav('bees');
-  bindGo();APP.querySelectorAll('[data-b]').forEach(e=>e.onclick=()=>go('beedetail',{id:e.dataset.b,back:'apiary'}))}};
+  bindGo();bindClaim();APP.querySelectorAll('[data-b]').forEach(e=>e.onclick=()=>go('beedetail',{id:e.dataset.b,back:'apiary'}))}};
 SCR.beedetail={build(a){const b=BEE[a.id],own=!!D.bees[b.id],hi=D.housed.indexOf(b.id);
   APP.innerHTML='<div class="scr">'+back(a.back)+waxChip()+'</div><div class="c">'+beeIcon(b,150,own)+'<div class="cap">'+b.tier+'</div><h1 style="font-size:28px">'+b.name+'</h1><div class="note">+'+rate(b)+' wax a day when housed</div></div>'+
   '<div class="card"><div class="cap" style="color:var(--muted)">Fact card</div><div class="mt">'+b.fact+'</div></div>'+
   '<div class="card row" style="background:#2A1C0C;color:var(--cream)">'+beeIcon(b,46)+'<div><b>In your tray</b><div style="font-size:11px;opacity:.7">Bee values keep their own badge, so any look reads the same.</div></div></div>'+
+  setCallout(b)+
   (own?'':b.cost?'<button class="btn" id="buy" '+(D.wax<b.cost?'disabled':'')+'>Buy for '+fmt(b.cost)+' wax</button>':'<button class="btn white" disabled>Earned by: '+b.how+'</button>')+
   '<div class="row mt"><button class="btn white sp" id="house" '+(own?'':'disabled')+'>'+(hi>=0?'Move out':'House in a slot')+'</button><button class="btn white sp" id="look" '+(own&&!b.crown?'':'disabled')+'>'+(D.tray_look===b.id?'Tray look ✓':'Use as tray look')+'</button></div></div>';
-  bindGo();if($('#buy'))$('#buy').onclick=()=>{D.wax-=b.cost;D.bees[b.id]=true;persist();sfx('coin');go('beedetail',a)};
-  $('#house').onclick=()=>{if(hi>=0)D.housed.splice(hi,1);else if(D.housed.length<SLOTS)D.housed.push(b.id);else{toast('All '+SLOTS+' slots are full');return}persist();go('beedetail',a)};
+  bindGo();bindClaim();if($('#buy'))$('#buy').onclick=()=>{D.wax-=b.cost;D.bees[b.id]=true;persist();sfx('coin');go('beedetail',a);if(setInfo(b.tier).ready)toast(b.tier+' set complete! Claim your bonus')};
+  $('#house').onclick=()=>{if(hi>=0)D.housed.splice(hi,1);else if(D.housed.length<maxSlots())D.housed.push(b.id);else{toast('All '+maxSlots()+' slots are full');return}persist();go('beedetail',a)};
   $('#look').onclick=()=>{D.tray_look=b.id;persist();go('beedetail',a)}}};
 
 /* ===== Overlays ===== */
@@ -986,6 +1069,26 @@ OV.gate=o=>{const w=o.w,j=jar(),g=J.gate(w);const list=[];for(let L=(w-1)*15+1;L
   (list.length?list.slice(0,3).map(e=>'<div class="card row"><div class="sp"><b>Level '+e.L+' · '+J.mode(e.L).replace(/^./,c=>c.toUpperCase())+'</b><div class="note">Best '+e.b+' honey · up to +'+e.gain+' with 3 hearts and no boosters</div></div><button class="btn sm" data-r="'+e.L+'">Replay</button></div>').join(''):'<p class="note">Every level here already pays its full honey. Seek honey fills the jar too.</p>')+
   '<button class="btn white mt" id="o-fp">Seek honey also fills the jar</button><button class="btn white mt" id="o-x" style="box-shadow:none">Close</button></div>'};
 OV.gate_bind=()=>{$('#o-fp').onclick=()=>go('seekgame');$('#o-x').onclick=closeOv;document.querySelectorAll('#ov [data-r]').forEach(b=>b.onclick=()=>startJourney(+b.dataset.r))};
+
+function rushLeft(){if(rushPreview())return'Preview';const m=Math.max(0,Math.ceil((rushEnds()-Date.now())/6e4)),d=Math.floor(m/1440),h=Math.floor(m/60)%24;return'Ends in '+(d?d+'d '+h+'h':h?h+'h '+m%60+'m':m+'m')}
+OV.rush=()=>{rushRoll();const n=D.rush.nectar,g=gated(D.level),done=n>=RUSH_GOAL;
+  return'<div class="in" style="overflow:auto"><div class="row"><span style="font-size:36px">🌸</span><div class="sp"><div class="cap">Weekend event</div><div class="title" style="font-size:22px">Nectar Rush</div></div><div style="text-align:right"><b id="o-left">'+rushLeft()+'</b><div class="note">'+(rushPreview()?'Real event: Fri to Sun':'Sun 23:59 UTC')+'</div></div></div>'+
+  '<div class="row mt"><b>'+n+' of '+RUSH_GOAL+' Golden Nectar</b><span class="sp"></span><b style="color:var(--deep)">'+(done?'Track complete':RUSH_GOAL-n+' to go')+'</b></div>'+
+  '<div class="rushtrack mt" role="img" aria-label="'+n+' of '+RUSH_GOAL+' nectar"><i style="width:'+n/RUSH_GOAL*100+'%"></i>'+RUSH.map(m=>'<s class="'+(n>=m.at?'on':'')+'" style="left:'+m.at/RUSH_GOAL*100+'%"></s>').join('')+'</div>'+
+  '<p class="note">Win any Journey, Seek or Daily level: 10 nectar for each heart you keep, ×1.5 on bosses. Replays count.</p>'+
+  RUSH.map(m=>{const on=n>=m.at,got=D.rush.claimed[m.at];return'<div class="rushrow'+(on?' on':'')+'"><span class="ic">'+(m.bee?beeIcon(BEE[m.bee],36):m.icon)+'</span><div class="sp"><b>'+(got||rushReward(m))+'</b><div class="note">'+m.at+' nectar</div></div>'+
+    (got?'<span class="setpay got">✓ Claimed</span>':on?'<button class="btn sm claim" data-rush="'+m.at+'">Claim</button>':'<span class="note">'+(m.at-n)+' to go</span>')+'</div>'}).join('')+
+  (g?'<p class="note">The next world is sealed, so this opens Seek. Its honey helps open the gate.</p>':'')+
+  '<button class="btn mt" id="o-rplay">'+(done?'Keep playing':g?'Play Seek to earn Nectar':'Play to earn Nectar')+'</button>'+
+  (rushPreview()&&!done?'<button class="btn white mt" id="o-radd"><span class="demo-tag">DEMO</span> Add 30 nectar</button>':'')+
+  '<button class="btn white mt" id="o-x" style="box-shadow:none">Close</button></div>'};
+OV.rush_bind=(o,e)=>{
+  // The screen behind shows wax and nectar too, so bring it up to date on the way out.
+  $('#o-x').onclick=()=>{closeOv();if(CUR.name!=='win')go(CUR.name,CUR.args);else if($('#rushbar')){const f=$('#rushbar').onclick;$('#rushbar').outerHTML=rushBar(CUR.args.nectar);$('#rushbar').onclick=f}};
+  $('#o-rplay').onclick=()=>{sfx('tap');if(gated(D.level))startSeek(D.seek.level);else startJourney(D.level)};
+  if($('#o-radd'))$('#o-radd').onclick=()=>{rushEarn(3,false);sfx('coin');overlay('rush',{},true)};
+  e.querySelectorAll('[data-rush]').forEach(b=>b.onclick=()=>{const t=rushClaim(+b.dataset.rush);if(t){sfx('coin');toast('Nectar Rush: '+t)}overlay('rush',{},true)});
+  const tick=setInterval(()=>{const l=e.isConnected&&$('#o-left');if(l)l.textContent=rushLeft();else clearInterval(tick)},15000)};
 
 go(D.started?'map':'splash');
 </script>
