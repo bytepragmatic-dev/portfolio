@@ -85,8 +85,13 @@ nav button{position:relative}.newtag{position:absolute;top:0;left:calc(50% + 8px
 .tutbtn{outline:3px solid var(--gold);outline-offset:4px;animation:ring .55s ease-in-out infinite alternate}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .shake{animation:shake .25s 2}
-#trace{animation:tracefade 1.8s forwards}#trace path{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:100 200;animation:tracerun .6s ease-in both}
+#trace{animation:tracefade 1.8s forwards}#trace:not(.arrows) path{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:100 200;animation:tracerun .6s ease-in both}
 @keyframes tracerun{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}@keyframes tracefade{0%,70%{opacity:1}100%{opacity:0}}
+/* flow arrows: lit ones pulse in turn from the funnel to the jar (--n is the row, --t the length of one run) */
+.fa.run{transform-box:fill-box;transform-origin:center;animation:farun var(--t) calc(var(--n)*.22s) ease-in-out infinite both}
+@keyframes farun{0%,45%,100%{transform:scale(1);filter:none}14%{transform:scale(1.2);filter:brightness(1.18)}}
+.faswing{animation:faswing .38s cubic-bezier(.3,1.7,.5,1)}@keyframes faswing{from{transform:rotate(var(--from))}}
+@media (prefers-reduced-motion:reduce){.fa.run,.faswing{animation:none}}
 /* overlays */
 .ov{position:fixed;inset:0;display:flex;justify-content:center;z-index:10}
 .ov>div{width:100%;background:rgba(20,13,6,.95);color:var(--cream);padding:60px 24px 30px;overflow:auto}
@@ -692,8 +697,8 @@ function seekAfter(){const S=G.S,a=G.a;
 /* Pour */
 // Why a pour failed, pointing at the mark that stays on the board afterwards.
 const REASONS={spoil:'Two colours met at the red ✕ and spoiled.',wall:'Honey ran into sealed wax at the red ✕.',spill:'Honey missed the jars at the red ✕.',colour:'The wrong colour reached a jar marked ✕.',count:'Each jar marked ✕ got the wrong amount.'};
-const POUR_TIPS=['Get the honey into the jar. It flows out of each cell through the cell\'s open side, and the dotted line is its route now. Tap the glowing cell to turn its gap.','The route moved with the gap. Tap the next glowing cell to steer the honey on toward the jar.'];
-const POUR_READY='The dotted route now ends in the jar. Press Pour to send the honey.';
+const POUR_TIPS=['Get the honey into the jar. It flows out of each cell through the cell\'s open side, and the arrow points that way. Bright arrows are its route now. Tap the glowing cell to swing its arrow.','The route moved with the arrow. Tap the next glowing cell to steer the honey on toward the jar.'];
+const POUR_READY='The bright arrows now lead into the jar. Press Pour to send the honey.';
 const POUR_MSG='Tap a cell to turn its gap. Tap a funnel to trace its first two cells.';
 function pourBuild(a){const S=Pour.new(a.n,a.opt,a.wk);G.S=S;const P=S.P;
   S.hearts=G.maxH;if(a.boss)S.mult=BOSS_MULT;
@@ -763,12 +768,29 @@ function trailSVG(T,stale,jy,jh){const P=G.S.P,R=G.R,W=Math.max(4,R*.24),stop=T.
       under+='<path d="'+d+'" stroke="#1C1408" stroke-width="'+(W+3.5).toFixed(1)+'"/>';over+='<path d="'+d+'" stroke="'+c+'" stroke-width="'+W.toFixed(1)+'"/>';
       if(r<P.rows)c=COLS[p.cols?p.cols[r]:p.c];a=b}});
   // locks stay readable on top of the trail
-  for(const k in G.S.locked){const[r,i]=k.split(',').map(Number);x+='<text x="'+G.cx(r)(i)+'" y="'+(G.cy(r)+R*.28)+'" text-anchor="middle" font-size="'+(R*.75)+'">🔒</text>'}
+  for(const k in G.S.locked){const[r,i]=k.split(',').map(Number);x+=lockSVG(r,i)}
   const at=T.sp?T.sp.cells.map(([r,i])=>[G.cx(r)(i),G.cy(r)]):T.lands.map(i=>[G.cx(P.rows)(i),P.jars[i]?jy+jh*.55:jy+16]);
   at.forEach(([cx,cy])=>{x+='<circle cx="'+cx+'" cy="'+cy+'" r="11" fill="#F2545B" stroke="#1C1408" stroke-width="2"/><text x="'+cx+'" y="'+(cy+4.5)+'" text-anchor="middle" font-size="13" font-weight="900" fill="#fff">✕</text>'});
   return'<g id="trail" class="'+(stale?'stale':'')+'" opacity="'+(stale?.35:1)+'" pointer-events="none"><g fill="none" stroke-linecap="round">'+under+over+'</g>'+x+'</g>'}
+/* ----- Flow arrows -----
+   One arrow per cell, pointing out of its open side; turning the cell swings it. A plain arrow only says which way
+   that cell sends honey. Lit arrows, in the honey's colour, mark a route: the whole of it in the tutorial, the first
+   two cells when a funnel is tapped. Shown in the tutorial and on Journey level 1, or on every Pour board with the
+   demo setting. */
+const arrowsOn=()=>!!G.tut||(G.a.kind==='journey'&&G.a.L===1)||!!D.settings.flow_arrows;
+const arrowAngle=g=>g===0?30:-30; // from straight down: lower-left or lower-right
+function lockSVG(r,i){const R=G.R,a=arrowsOn(); // the lock moves up to leave room for the arrow
+  return'<text x="'+G.cx(r)(i)+'" y="'+(G.cy(r)-(a?R*.3:-R*.28))+'" text-anchor="middle" font-size="'+(R*(a?.5:.75))+'" pointer-events="none">🔒</text>'}
+// o: lit = honey colour, n = place in the run, run = rows in the run, swing = the cell was just turned
+function arrowSVG(r,i,o){const S=G.S,R=G.R,a=arrowAngle(S.grid[r][i]),lock=S.locked[r+','+i],k=v=>(v*R).toFixed(1);
+  const tail=lock?-.08:-.44,d='M'+k(-.12)+' '+k(tail)+'L'+k(.12)+' '+k(tail)+'L'+k(.12)+' '+k(.26)+'L'+k(.34)+' '+k(.26)+'L0 '+k(.72)+'L'+k(-.34)+' '+k(.26)+'L'+k(-.12)+' '+k(.26)+'Z';
+  const look=o.lit?'fill="'+o.lit+'" stroke="#1C1408" stroke-width="'+Math.max(1.6,R*.085).toFixed(1)+'"':'fill="'+(lock?'#5A3A16':'#A86A34')+'" fill-opacity="'+(lock?.6:.5)+'"';
+  return'<g transform="translate('+G.cx(r)(i).toFixed(1)+' '+G.cy(r).toFixed(1)+')" pointer-events="none"><g'+(o.swing?' class="faswing" style="--from:'+-a+'deg"':'')+' transform="rotate('+a+')"><path class="fa'+(o.lit?' run':'')+'"'+(o.lit?' style="--n:'+o.n+';--t:'+(o.run*.22+1).toFixed(2)+'s"':'')+' d="'+d+'" '+look+' stroke-linejoin="round"/></g></g>'}
+// The cells the honey reaches with the gaps as they are, as {'r,i':colour}. Ends where honey spoils or hits wax.
+function litCells(sim,sp){const P=G.S.P,lit={};sim.paths.forEach(p=>p.path.forEach(([r,i],n)=>{if(r<P.rows&&!(sp&&r>=sp.r))lit[r+','+i]=COLS[p.cols?p.cols[n]:p.c]}));return lit}
 function pourRender(fill,jarGot,spoil){const S=G.S,P=S.P,R=G.R,cw=G.cw;let s='',walls='',marks='';
   const T=G.trail,stale=!!T&&T.grid!==JSON.stringify(S.grid);if(T&&!stale)jarGot=T.got;
+  const arrows=arrowsOn(),route=G.tut&&!fill?SIM(P,S.grid):null,rsp=route&&pourSpoil(P,route),lit=route?litCells(route,rsp):{},swing=G.swing;G.swing=null;let arr='';
   P.potPos.forEach((p,k)=>{const x=G.cx(0)(p),c=COLS[P.potCol[k]];s+='<g data-f="'+k+'" style="cursor:pointer"><rect x="'+(x-Math.min(44,cw)/2)+'" y="0" width="'+Math.min(44,cw)+'" height="38" fill="transparent"/><path d="M'+(x-15)+' 2 L'+(x+15)+' 2 L'+(x+4)+' 20 L'+(x+4)+' 28 L'+(x-4)+' 28 L'+(x-4)+' 20Z" fill="'+c+'"/></g>'});
   for(let r=0;r<P.rows;r++)for(let i=0;i<P.top+r;i++){const x=G.cx(r)(i),y=G.cy(r),key=r+','+i;
     if(P.wall[r][i]){s+='<polygon points="'+hexPts(x,y,R-1)+'" fill="#C9862A"/><polygon points="'+hexPts(x,y,R*.55)+'" fill="none" stroke="#8A5A2B" stroke-width="2"/>';continue}
@@ -784,9 +806,10 @@ function pourRender(fill,jarGot,spoil){const S=G.S,P=S.P,R=G.R,cw=G.cw;let s='',
     // side walls thin, the sloping floor a little bolder, so each cell reads as a ramp toward its open side
     walls+='<path d="'+seg(1)+seg(4)+'" stroke="'+wc+'" stroke-width="'+Math.max(2,R*.07).toFixed(1)+'" stroke-linecap="round" fill="none" pointer-events="none"/>'+
       '<path d="'+seg(floor)+'" stroke="'+wc+'" stroke-width="'+Math.max(3,R*.13).toFixed(1)+'" stroke-linecap="round" fill="none" pointer-events="none"/>';
-    s+='<g data-k="'+key+'" style="cursor:pointer"><polygon points="'+hexPts(x,y,R+.6)+'" fill="'+inner+'"/><polygon points="'+hexPts(x,y,R)+'" fill="none" stroke="#A86A34" stroke-opacity=".22" stroke-width="1"/>'+(locked?'<text x="'+x+'" y="'+(y+R*.28)+'" text-anchor="middle" font-size="'+(R*.75)+'" pointer-events="none">🔒</text>':'')+'</g>';
+    s+='<g data-k="'+key+'" style="cursor:pointer"><polygon points="'+hexPts(x,y,R+.6)+'" fill="'+inner+'"/><polygon points="'+hexPts(x,y,R)+'" fill="none" stroke="#A86A34" stroke-opacity=".22" stroke-width="1"/>'+(lit[key]?'<polygon points="'+hexPts(x,y,R)+'" fill="'+lit[key]+'" fill-opacity=".28"/>':'')+(locked?lockSVG(r,i):'')+'</g>';
+    if(arrows)arr+=arrowSVG(r,i,{lit:lit[key],n:r,run:P.rows,swing:swing===key});
     if(G.tut&&G.tut.kind==='cell'&&G.tut.key===key)marks+='<polygon class="tut" points="'+hexPts(x,y,R*1.15)+'" fill="none" stroke="#F5B21B" stroke-width="4" pointer-events="none"/>'}
-  s+='<g id="flowc"></g><g id="flows"></g>'+walls+marks;
+  s+=arr+'<g id="flowc"></g><g id="flows"></g>'+walls+marks;
   const jy=G.cy(P.rows-1)+R+14,jw=Math.min(42,cw*.9),jh=Math.min(54,cw*1.2);
   G.jars.forEach(k=>{const J0=P.jars[k],x=G.cx(P.rows)(k),got=jarGot?(jarGot[k]||0):0,c=COLS[J0.c],lid=jh*.16,by=jy+lid+3,bh=jh-lid-3,fh=(bh-6)*Math.min(1,got/J0.n);
     // a honey jar: a lid in the colour it wants, a short neck, a rounded glass body that fills up
@@ -796,12 +819,10 @@ function pourRender(fill,jarGot,spoil){const S=G.S,P=S.P,R=G.R,cw=G.cw;let s='',
     '<rect id="jf'+k+'" data-b="'+(by+bh-3)+'" data-h="'+(bh-6)+'" x="'+(x-jw/2+3.5)+'" y="'+(by+bh-3-fh)+'" width="'+(jw-7)+'" height="'+fh+'" rx="'+(jw*.22)+'" fill="'+c+'"/>'+
     '<rect x="'+(x-jw*.32)+'" y="'+(by+5)+'" width="4" height="'+(bh*.45)+'" rx="2" fill="#FFF4DA" opacity=".25"/>'+
     '<rect x="'+(x-15)+'" y="'+(jy+jh+5)+'" width="30" height="17" rx="8" fill="'+c+'"/><text x="'+x+'" y="'+(jy+jh+17.5)+'" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1C1408" id="jt'+k+'">'+got+'/'+J0.n+'</text>'});
-  // tutorial: dotted preview of where each stream goes with the gaps as they are now
-  if(G.tut&&!fill){const sim=SIM(P,S.grid);sim.paths.forEach(pp=>{const c=COLS[pp.c];const pts=[[G.cx(0)(pp.path[0][1]),26]];
-    pp.path.forEach(([r,i])=>{if(r<P.rows)pts.push([G.cx(r)(i),G.cy(r)])});const land=pp.land,J0=P.jars[land],ok=J0&&J0.c===pp.c,ex=G.cx(P.rows)(land),ey=J0?jy+jh*.5:G.cy(P.rows-1)+R+18;pts.push([ex,ey]);
-    const d='M'+pts.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join('L');
-    s+='<path d="'+d+'" fill="none" stroke="#1C1408" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" opacity=".55" pointer-events="none"/><path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="3.5" stroke-dasharray="2 7" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>'+
-      '<circle cx="'+ex+'" cy="'+ey+'" r="11" fill="'+(ok?'#4E8F4A':'#F2545B')+'" pointer-events="none"/><text x="'+ex+'" y="'+(ey+4.5)+'" text-anchor="middle" font-size="13" font-weight="900" fill="#fff" pointer-events="none">'+(ok?'✓':'✕')+'</text>'})}
+  // tutorial: the lit arrows end in a ✓ at the right jar, or a ✕ where the honey is lost
+  if(route){const mark=(x,y,ok)=>'<circle cx="'+x+'" cy="'+y+'" r="11" fill="'+(ok?'#4E8F4A':'#F2545B')+'" stroke="#1C1408" stroke-width="2" pointer-events="none"/><text x="'+x+'" y="'+(y+4.5)+'" text-anchor="middle" font-size="13" font-weight="900" fill="#fff" pointer-events="none">'+(ok?'✓':'✕')+'</text>';
+    if(rsp)rsp.cells.forEach(([r,i])=>{s+=mark(G.cx(r)(i),G.cy(r),false)});
+    else for(const k in route.got){const J0=P.jars[k];s+=mark(G.cx(P.rows)(+k),J0?jy+jh*.55:jy+4,!!J0&&route.got[k].every(c=>c===J0.c))}}
   if(T)s+=trailSVG(T,stale,jy,jh);
   $('#svg').innerHTML=s;G.jy=jy;
   const b=S.capped?1:J.bonus(S.hearts);$('#fin').textContent='×'+b;$('#fs').innerHTML=[1,2,3].map(k=>'<i class="'+(S.hearts>=k?'on':'')+'"></i>').join('');
@@ -811,19 +832,25 @@ function pourRender(fill,jarGot,spoil){const S=G.S,P=S.P,R=G.R,cw=G.cw;let s='',
 const TRACE_ROWS=2;
 function funnelTrace(k){const S=G.S,P=S.P;if(G.busy||G.tut||S.status!=='play')return;
   const old=$('#trace');if(old)old.remove();
+  if(arrowsOn()){arrowTrace(k);return}
   const p=SIM(P,S.grid).paths[k],pts=[[G.cx(0)(p.path[0][1]),26]];
   for(let r=0;r<Math.min(TRACE_ROWS,P.rows);r++){const i=p.path[r][1];pts.push([G.cx(r)(i),G.cy(r)]);if(P.wall[r][i])break;
     if(r===TRACE_ROWS-1||r===P.rows-1){const n=p.path[r+1][1];pts.push([(G.cx(r)(i)+G.cx(r+1)(n))/2,G.cy(r)+G.R*.75])}} // ends at the open side it leaves by
   const d='M'+pts.map(q=>q.map(v=>v.toFixed(1)).join(' ')).join('L'),W=Math.max(4,G.R*.24),g=document.createElementNS('http://www.w3.org/2000/svg','g');
   g.id='trace';g.setAttribute('pointer-events','none');
   g.innerHTML='<path pathLength="100" d="'+d+'" stroke="#1C1408" stroke-width="'+(W+3.5)+'"/><path pathLength="100" d="'+d+'" stroke="'+COLS[P.potCol[k]]+'" stroke-width="'+W+'"/>';
-  $('#svg').appendChild(g);sfx('tap');
+  playTrace(g)}
+// The same trace on a board with arrows: its first two arrows light up in the honey's colour instead of a line.
+function arrowTrace(k){const P=G.S.P,sim=SIM(P,G.S.grid),p=sim.paths[k],g=document.createElementNS('http://www.w3.org/2000/svg','g');let h='';
+  for(let r=0;r<Math.min(TRACE_ROWS,P.rows);r++){const i=p.path[r][1];if(P.wall[r][i])break;h+=arrowSVG(r,i,{lit:COLS[P.potCol[k]],n:r,run:TRACE_ROWS})}
+  g.id='trace';g.setAttribute('class','arrows');g.setAttribute('pointer-events','none');g.innerHTML=h;playTrace(g)}
+function playTrace(g){$('#svg').appendChild(g);sfx('tap');
   // the trail of a failed pour steps back while the trace plays, so the two lines don't read as one
   const tr=$('#trail');if(tr)tr.setAttribute('opacity',.2);
   g.addEventListener('animationend',e=>{if(e.target!==g)return;g.remove();if(tr)tr.setAttribute('opacity',tr.classList.contains('stale')?.35:1)})}
 function pourTap(r,i){const S=G.S;if(G.busy)return;const key=r+','+i;G.glow=null;
   if(G.tut&&!(G.tut.kind==='cell'&&G.tut.key===key)){say(G.tut.kind==='pour'?'Now press Pour.':'Tap the glowing cell.');return}
-  if(Pour.turn(S,r,i)){sfx('turn');if(G.tut)pourTutNext();else if(G.trail)say(G.trail.msg,true);else say(POUR_MSG)}
+  if(Pour.turn(S,r,i)){sfx('turn');G.swing=key;if(G.tut)pourTutNext();else if(G.trail)say(G.trail.msg,true);else say(POUR_MSG)}
   else if(S.locked[key])say('Locked cell. A Wax Cutter can open it.',true);
   pourRender()}
 // Boss phase 2 is against the clock: when time runs out the honey pours by itself, with the gaps as they are.
@@ -994,7 +1021,7 @@ SCR.settings={build(){const st=D.settings;
   const sw=(k,l,sub)=>'<div class="row" style="padding:10px 0"><div class="sp"><b>'+l+'</b>'+(sub?'<div class="note">'+sub+'</div>':'')+'</div><button class="sw'+(st[k]?' on':'')+'" data-s="'+k+'" aria-label="'+l+'"></button></div>';
   APP.innerHTML='<div class="scr">'+back()+'</div><div class="cap">Account and app</div><h1 style="font-size:28px">Settings</h1>'+
   '<div class="card">'+sw('sound','Sound')+sw('vibration','Vibration','On phones that support it')+'</div>'+
-  '<div class="card">'+sw('rush_preview','Preview Nectar Rush','<span class="demo-tag">DEMO</span> Runs the weekend event on weekdays, with its own progress')+'</div>'+
+  '<div class="card">'+sw('flow_arrows','Flow arrows on every Pour level','<span class="demo-tag">DEMO</span> Off: arrows show on level 1 and in the tutorial only')+sw('rush_preview','Preview Nectar Rush','<span class="demo-tag">DEMO</span> Runs the weekend event on weekdays, with its own progress')+'</div>'+
   '<div class="card"><button class="btn white" id="tut">Replay tutorials</button><button class="btn white mt" id="reset" style="color:var(--red)">Reset demo progress</button></div>'+
   '<div class="card note"><span class="demo-tag">OFFLINE DEMO</span> Sign-in, account, profile, music and notifications need the app or the server and are left out. Progress lives in this browser\'s storage.</div></div>';
   bindGo();APP.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{st[b.dataset.s]=!st[b.dataset.s];rushRoll();persist();sfx('tap');go('settings')});
