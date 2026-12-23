@@ -145,6 +145,11 @@
         <li>
           <strong>Leaderboard entries:</strong> Your display name, avatar, weekly scores and the time they were last updated.
         </li>
+        <li><strong>Blocked players:</strong> If you block a player, we store their user ID and display name with your progress.</li>
+        <li>
+          <strong>Reports:</strong> If you report a player, we store who sent the report, who it is about, their display name, your reason
+          and the time. If another player reports you, we hold the same details about you.
+        </li>
       </ul>
       <h3>From everyone who plays, including guests</h3>
       <ul>
@@ -178,13 +183,14 @@
       <ul>
         <li><strong>To run your account:</strong> signing you in, saving your progress and moving it between devices.</li>
         <li><strong>To run the leaderboards:</strong> showing weekly rankings, keeping names unique and limiting false scores.</li>
+        <li><strong>To keep players safe:</strong> refusing offensive names, checking reports and removing players who break the rules.</li>
         <li><strong>To improve the game:</strong> balancing levels, seeing which features are used, and finding and fixing crashes.</li>
         <li><strong>To answer you</strong> when you contact us.</li>
       </ul>
       <p>
         Where the law requires a legal basis, such as in the EU and UK, we rely on our agreement with you to provide the account, cloud
-        save and leaderboards, on your consent for usage statistics, and on our legitimate interest in finding and fixing crashes and
-        keeping accounts secure.
+        save and leaderboards, on your consent for usage statistics, and on our legitimate interest in finding and fixing crashes,
+        keeping accounts secure and protecting players from abuse.
       </p>
       <p>
         You do not have to give us any account information. Without an account you can still play, but you will not have a cloud save or a
@@ -199,6 +205,7 @@
         <li>
           <strong>Other players:</strong> Your display name, avatar and weekly scores appear on leaderboards that other signed-in players
           can see. Please do not use your real name as your display name.
+          Players you report or block are not told who did it.
         </li>
         <li>
           <strong>Google Firebase:</strong> Google stores and processes data for us through Firebase Authentication, Cloud Firestore,
@@ -242,6 +249,11 @@
           <strong>Leaderboard entries:</strong> only the current week is shown. An older entry is removed when you next post a score in a
           later week, or when you delete your account.
         </li>
+        <li><strong>Blocked players:</strong> until you unblock them or delete your account.</li>
+        <li>
+          <strong>Reports:</strong> until we have dealt with them. Reports you sent are also removed when you delete your account.
+          If we ban an account from the leaderboards, we keep its user ID for as long as the ban lasts.
+        </li>
         <li><strong>Sign-in IP logs:</strong> Google keeps these for a few weeks.</li>
         <li><strong>Crash reports:</strong> Google keeps these for 90 days, then starts removing them.</li>
         <li>
@@ -272,8 +284,10 @@
         </li>
       </ul>
       <p>
-        Deleting your account removes your sign-in record, cloud save, display name, avatar and leaderboard entries straight away, and it
-        cannot be undone. Google can take up to 180 days to clear sign-in data from its backup systems. Usage statistics and crash reports
+        Deleting your account removes your sign-in record, cloud save, display name, avatar, leaderboard entries, list of blocked
+        players and the reports you sent straight away, and it cannot be undone. A report about you stays until we have dealt with it, and
+        players who blocked you keep the name you had in their own list. Google can take up to 180 days to clear sign-in data from its
+        backup systems. Usage statistics and crash reports
         are not linked to your account, so they are not deleted with it. They expire as described in section 6.
       </p>
     </section>
