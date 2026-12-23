@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Hive Journey</title>
+  <style>
+    :root {
+      --bg: #140D06;
+      --card: #1F150B;
+      --border: #3B2814;
+      --gold: #F5B21B;
+      --pink: #E85D8A;
+      --cream: #FFF6E0;
+      --muted: #CBB896;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 64px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--cream);
+      line-height: 1.65;
+    }
+    .wrap {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+    header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 24px;
+      margin-bottom: 24px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--gold);
+      background: rgba(245, 178, 27, 0.12);
+      border: 1px solid rgba(245, 178, 27, 0.35);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 28px;
+      color: var(--cream);
+    }
+    .meta {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px 24px;
+      margin-bottom: 18px;
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 19px;
+      color: var(--gold);
+    }
+    p, li {
+      color: var(--cream);
+      font-size: 15px;
+    }
+    ul {
+      padding-left: 20px;
+      margin: 8px 0 0;
+    }
+    li {
+      margin-bottom: 8px;
+    }
+    a {
+      color: var(--gold);
+      text-decoration: underline;
+    }
+    code {
+      background: rgba(255, 246, 224, 0.08);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 13.5px;
+    }
+    footer {
+      text-align: center;
+      margin-top: 32px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="badge">Hive Journey · Privacy Policy</div>
+      <h1>Privacy Policy</h1>
+      <p class="meta">Effective Date: December 23, 2026 &nbsp;·&nbsp; Developer: BytePragmatic (<code>bytepragmatic.dev</code>)</p>
+    </header>
+
+    <section>
+      <h2>1. Overview</h2>
+      <p>
+        <strong>Hive Journey</strong> ("we," "our," or "us") is a family-friendly hexagonal puzzle game developed by BytePragmatic.
+        We respect your privacy and collect only the minimum data required to save your game progress, run weekly leaderboards,
+        and provide an age-appropriate gameplay experience.
+      </p>
+    </section>
+
+    <section>
+      <h2>2. Information We Collect</h2>
+      <ul>
+        <li>
+          <strong>Anonymous Player Identifier (Firebase Authentication):</strong> When you first launch Hive Journey, we create a random,
+          anonymous user ID (UID) so your progress can be backed up without requiring an email address or password.
+        </li>
+        <li>
+          <strong>Optional Linked Account (Google Sign-In / Sign in with Apple):</strong> Players who meet age requirements may optionally
+          link a Google or Apple account in <em>Settings</em> to restore their cloud save across devices. We receive only the authentication
+          token needed to verify account ownership.
+        </li>
+        <li>
+          <strong>Gameplay &amp; Leaderboard Data (Cloud Firestore):</strong> We store your level progress, unlocked bees, in-game currencies
+          (Honey, Wax, Royal Jelly, and Nectar Rush progress), display nickname, and weekly leaderboard scores.
+        </li>
+        <li>
+          <strong>Year of Birth (Age Gate):</strong> During onboarding, we ask for your <strong>Year of Birth</strong> (not your exact birth date)
+          solely to apply age-appropriate privacy protections and feature restrictions.
+        </li>
+        <li>
+          <strong>Basic Gameplay Analytics (Firebase Analytics):</strong> For eligible users, we collect aggregated, non-identifying gameplay
+          events (such as level completion rates and feature usage) to improve puzzle balance and app stability.
+        </li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>3. Children's Privacy &amp; Age-Appropriate Protections</h2>
+      <p>
+        Hive Journey is designed to be safe for players of all ages and complies with applicable child data protection laws, including
+        the U.S. Children's Online Privacy Protection Act (COPPA), the EU/UK General Data Protection Regulation (GDPR-K), and India's
+        Digital Personal Data Protection (DPDP) Act:
+      </p>
+      <ul>
+        <li>
+          <strong>Restricted Mode for Under-13 / Child Players:</strong> When a player enters a Year of Birth indicating they are under 13
+          (or under the applicable digital consent age in their region), Hive Journey automatically enforces child-safe protections:
+          <ul>
+            <li>Custom free-text leaderboard names are disabled; players use safe, preset generator names only.</li>
+            <li>Third-party social account linking (Google / Apple Sign-In) is disabled; progress remains on an anonymous device ID.</li>
+            <li>Behavioral analytics and personalized advertising are disabled.</li>
+          </ul>
+        </li>
+        <li>
+          <strong>Parental Controls &amp; Inquiries:</strong> Parents or legal guardians may review, request deletion of, or ask questions
+          about their child's gameplay data at any time by using the in-app delete button or contacting us at
+          <a href="mailto:privacy@bytepragmatic.dev">privacy@bytepragmatic.dev</a>.
+        </li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>4. Third-Party Services</h2>
+      <p>
+        Hive Journey uses <strong>Google Firebase</strong> (Firebase Authentication, Cloud Firestore, Firebase App Check, and Firebase Analytics)
+        to provide cloud saves, leaderboard rankings, and security protections. Data is encrypted in transit using HTTPS/TLS.
+        You can review Google's privacy practices at
+        <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">policies.google.com/privacy</a>.
+      </p>
+      <p>
+        We do <strong>not</strong> sell, rent, or trade your personal information or gameplay data to third parties.
+      </p>
+    </section>
+
+    <section>
+      <h2>5. Data Retention &amp; How to Delete Your Data</h2>
+      <p>
+        Your cloud save and leaderboard entries remain stored while you actively play Hive Journey. You can permanently delete your account
+        and all associated cloud data at any time:
+      </p>
+      <ul>
+        <li>
+          <strong>In-App Deletion:</strong> Open <strong>Settings</strong> inside Hive Journey and tap
+          <strong>Delete Account &amp; Cloud Save</strong>. This immediately deletes your Firebase Authentication user record and your
+          Cloud Firestore save profile.
+        </li>
+        <li>
+          <strong>Email Request:</strong> You may also request data deletion by emailing
+          <a href="mailto:privacy@bytepragmatic.dev">privacy@bytepragmatic.dev</a> with your in-game Beekeeper ID.
+        </li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>6. Changes to This Policy</h2>
+      <p>
+        We may update this Privacy Policy from time to time as new game features are introduced. Any updates will be posted on this page
+        with a revised Effective Date.
+      </p>
+    </section>
+
+    <section>
+      <h2>7. Contact Us</h2>
+      <p>
+        If you have any questions about this Privacy Policy or your data in Hive Journey, please contact us at:<br />
+        <strong>BytePragmatic</strong><br />
+        Email: <a href="mailto:privacy@bytepragmatic.dev">privacy@bytepragmatic.dev</a><br />
+        Website: <a href="https://bytepragmatic.dev" target="_blank" rel="noopener noreferrer">https://bytepragmatic.dev</a>
+      </p>
+    </section>
+
+    <footer>
+      &copy; 2026 BytePragmatic. All rights reserved.
+    </footer>
+  </div>
+</body>
+</html>
