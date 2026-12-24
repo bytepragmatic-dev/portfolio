@@ -108,7 +108,7 @@
     <header>
       <div class="badge">Hive Journey · Privacy Policy</div>
       <h1>Privacy Policy</h1>
-      <p class="meta">Effective Date: December 23, 2026 &nbsp;·&nbsp; Developer: BytePragmatic (<code>bytepragmatic.dev</code>)</p>
+      <p class="meta">Effective Date: December 24, 2026 &nbsp;·&nbsp; Developer: BytePragmatic (<code>bytepragmatic.dev</code>)</p>
     </header>
 
     <section>
@@ -120,7 +120,7 @@
       <ul>
         <li>You can play as a guest, without an account. Your progress then stays on your device.</li>
         <li>If you sign in, we store your account, your progress and your leaderboard scores online.</li>
-        <li>We collect usage statistics only if you agree. The app sends crash reports, for guests too.</li>
+        <li>We collect usage statistics only if you agree. The app sends crash reports and checks that it is genuine, for guests too.</li>
         <li>The game has no ads, and we do not sell your personal information.</li>
         <li>You can delete your account and its data at any time.</li>
       </ul>
@@ -164,6 +164,12 @@
           <strong>Crash reports (Firebase Crashlytics):</strong> When the app has an error, we receive technical details of it, the
           device model, the operating system and app versions, and an installation ID.
         </li>
+        <li>
+          <strong>App check (Firebase App Check):</strong> To keep out cheats and changed copies of the game, the app asks Google Play
+          (Android) or Apple (iPhone and iPad) to confirm that the app and device are genuine. They look at technical details of the app and
+          device for this. Firebase passes the answer on for checking and gives the app a short-lived pass, which is sent with requests to our
+          online services.
+        </li>
       </ul>
       <p>We do not attach your name, email address or account ID to usage statistics or crash reports.</p>
       <h3>What stays on your device</h3>
@@ -183,6 +189,7 @@
       <ul>
         <li><strong>To run your account:</strong> signing you in, saving your progress and moving it between devices.</li>
         <li><strong>To run the leaderboards:</strong> showing weekly rankings, keeping names unique and limiting false scores.</li>
+        <li><strong>To stop cheating and misuse:</strong> checking that requests come from the real game.</li>
         <li><strong>To keep players safe:</strong> refusing offensive names, checking reports and removing players who break the rules.</li>
         <li><strong>To improve the game:</strong> balancing levels, seeing which features are used, and finding and fixing crashes.</li>
         <li><strong>To answer you</strong> when you contact us.</li>
@@ -190,7 +197,7 @@
       <p>
         Where the law requires a legal basis, such as in the EU and UK, we rely on our agreement with you to provide the account, cloud
         save and leaderboards, on your consent for usage statistics, and on our legitimate interest in finding and fixing crashes,
-        keeping accounts secure and protecting players from abuse.
+        keeping accounts secure, stopping cheating and protecting players from abuse.
       </p>
       <p>
         You do not have to give us any account information. Without an account you can still play, but you will not have a cloud save or a
@@ -209,13 +216,17 @@
         </li>
         <li>
           <strong>Google Firebase:</strong> Google stores and processes data for us through Firebase Authentication, Cloud Firestore,
-          Google Analytics for Firebase, Firebase Crashlytics and Firebase Hosting. See
+          Google Analytics for Firebase, Firebase Crashlytics, Firebase App Check and Firebase Hosting. See
           <a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener noreferrer">Privacy and Security in Firebase</a>
           and <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google's Privacy Policy</a>.
         </li>
         <li>
           <strong>Google or Apple sign-in:</strong> If you use one of these, that company knows you signed in to Hive Journey. See
           <a href="https://www.apple.com/legal/privacy/" target="_blank" rel="noopener noreferrer">Apple's Privacy Policy</a>.
+        </li>
+        <li>
+          <strong>Google Play or Apple, to check the app:</strong> Google's Play Integrity service or Apple's DeviceCheck service confirms that
+          the app and device are genuine, under that company's own privacy policy.
         </li>
         <li>
           <strong>Apps you share to:</strong> If you tap Share after a level, your result goes to the app you pick.
@@ -255,6 +266,10 @@
           If we ban an account from the leaderboards, we keep its user ID for as long as the ban lasts.
         </li>
         <li><strong>Sign-in IP logs:</strong> Google keeps these for a few weeks.</li>
+        <li>
+          <strong>App check:</strong> Firebase does not keep the proof from Google Play or Apple. The pass it gives the app runs out within
+          7 days.
+        </li>
         <li><strong>Crash reports:</strong> Google keeps these for 90 days, then starts removing them.</li>
         <li>
           <strong>Usage statistics:</strong> data linked to an installation ID is kept for up to 14 months. Totals that identify nobody may be
