@@ -121,6 +121,7 @@
         <li>You can play as a guest, without an account. Your progress then stays on your device.</li>
         <li>If you sign in, we store your account, your progress and your leaderboard scores online.</li>
         <li>We collect usage statistics only if you agree. The app sends crash reports and checks that it is genuine, for guests too.</li>
+        <li>We send notifications only if you switch them on.</li>
         <li>The game shows ads from Google AdMob. They are not personalised. You can remove them with a one-time purchase.</li>
         <li>We do not sell your personal information.</li>
         <li>You can delete your account and its data at any time.</li>
@@ -166,6 +167,12 @@
           device model, the operating system and app versions, and an installation ID.
         </li>
         <li>
+          <strong>Notifications, only if you agree (Firebase Cloud Messaging):</strong> Reminders are made on your device and send us
+          nothing. To deliver messages, such as leaderboard results and news, Firebase gives the app an installation ID and keeps a list of
+          the kinds of messages that device wants. If you are signed in and want leaderboard results, that list includes your user ID. We do
+          not store the installation ID with your account.
+        </li>
+        <li>
           <strong>App check (Firebase App Check):</strong> To keep out cheats and changed copies of the game, the app asks Google Play
           (Android) or Apple (iPhone and iPad) to confirm that the app and device are genuine. They look at technical details of the app and
           device for this. Firebase passes the answer on for checking and gives the app a short-lived pass, which is sent with requests to our
@@ -208,11 +215,13 @@
         <li><strong>To keep players safe:</strong> refusing offensive names, checking reports and removing players who break the rules.</li>
         <li><strong>To improve the game:</strong> balancing levels, seeing which features are used, and finding and fixing crashes.</li>
         <li><strong>To pay for the game:</strong> showing ads, limiting how often you see them and preventing ad fraud, and providing Remove ads.</li>
+        <li><strong>To send you notifications</strong> that you have switched on.</li>
         <li><strong>To answer you</strong> when you contact us.</li>
       </ul>
       <p>
         Where the law requires a legal basis, such as in the EU and UK, we rely on our agreement with you to provide the account, cloud
-        save, leaderboards and purchases, on your consent for usage statistics and, where it is asked for, for ads, and on our legitimate interest in finding and fixing crashes,
+        save, leaderboards and purchases, on your consent for usage statistics, notifications and, where it is asked for,
+        ads, and on our legitimate interest in finding and fixing crashes,
         keeping accounts secure, stopping cheating and protecting players from abuse.
       </p>
       <p>
@@ -233,13 +242,16 @@
         </li>
         <li>
           <strong>Google Firebase:</strong> Google stores and processes data for us through Firebase Authentication, Cloud Firestore,
-          Google Analytics for Firebase, Firebase Crashlytics, Firebase App Check and Firebase Hosting. See
+          Google Analytics for Firebase, Firebase Crashlytics, Firebase App Check, Firebase Cloud Messaging and Firebase Hosting. See
           <a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener noreferrer">Privacy and Security in Firebase</a>
           and <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google's Privacy Policy</a>.
         </li>
         <li>
           <strong>Google or Apple sign-in:</strong> If you use one of these, that company knows you signed in to Hive Journey. See
           <a href="https://www.apple.com/legal/privacy/" target="_blank" rel="noopener noreferrer">Apple's Privacy Policy</a>.
+        </li>
+        <li>
+          <strong>Apple, to deliver notifications:</strong> On iPhone and iPad, messages reach your device through Apple.
         </li>
         <li>
           <strong>Google Play or Apple, to check the app:</strong> Google's Play Integrity service or Apple's DeviceCheck service confirms that
@@ -282,13 +294,18 @@
       <ul>
         <li><strong>Account, profile and cloud save:</strong> until you delete your account.</li>
         <li>
-          <strong>Leaderboard entries:</strong> only the current week is shown. An older entry is removed when you next post a score in a
-          later week, or when you delete your account.
+          <strong>Leaderboard entries:</strong> only the current week and the results of the week before are shown. Older entries are removed when you
+          next post a score in a later week, or when you delete your account.
         </li>
         <li><strong>Blocked players:</strong> until you unblock them or delete your account.</li>
         <li>
           <strong>Reports:</strong> until we have dealt with them. Reports you sent are also removed when you delete your account.
           If we ban an account from the leaderboards, we keep its user ID for as long as the ban lasts.
+        </li>
+        <li>
+          <strong>Notifications:</strong> the app takes your device off the list for a kind of message when you switch that kind off, and
+          off your account's list when you sign out or delete your account. If the device is offline, this happens the next time the game
+          is opened with a connection.
         </li>
         <li><strong>Sign-in IP logs:</strong> Google keeps these for a few weeks.</li>
         <li>
@@ -335,7 +352,10 @@
     </section>
 
     <section>
-      <h2>8. How to Turn Off Usage Statistics</h2>
+      <h2>8. How to Turn Off Usage Statistics and Notifications</h2>
+      <p>
+        Open <strong>Settings</strong> in the game to switch off each kind of notification, or turn them all off in your device's settings.
+      </p>
       <p>
         Open <strong>Settings</strong> in the game and switch off <strong>Share usage statistics</strong>. The game stops collecting them and
         resets the ID that links your earlier statistics. Statistics collected before that expire as described in section 6. The game plays
