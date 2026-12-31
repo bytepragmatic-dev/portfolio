@@ -224,6 +224,12 @@
   .project-status{ display:flex; align-items:center; gap:10px; margin-top:18px; font-size:12.5px; flex-wrap:wrap; }
   .project-status .pill{ font-size:11px; letter-spacing:0.04em; padding:3px 9px; border-radius:5px; background:var(--amber-soft); color:var(--amber); }
   .project-status a{ font-weight:600; }
+  .project-card + .project-card{ margin-top:20px; }
+  .project-shot{
+    display:block; width:100%; height:100%; min-height:260px; border-radius:8px;
+    object-fit:cover; object-position:14% 50%; background:#140D06;
+  }
+  @media (max-width:760px){ .project-shot{ height:260px; } }
 
   /* ---------- writing (dynamic top-8 feed) ---------- */
   .feed-note{
@@ -396,15 +402,61 @@
     <section id="project">
       <div class="wrap">
         <div class="section-head reveal">
-          <div class="eyebrow mono">FEATURED PROJECT</div>
-          <h2>AeroCarbonIQ</h2>
-          <p class="section-sub">A RAG-based decision support system for aviation fuel tankering and carbon strategy — built as a full-stack showcase of AI, aviation domain knowledge, and cloud data engineering.</p>
+          <div class="eyebrow mono">SELECTED WORK</div>
+          <h2>What I'm building now</h2>
+          <p class="section-sub">A game studio, an AI job-search app, and a decision-support system for aviation, newest launch first.</p>
+        </div>
+
+        <div class="project-card reveal">
+          <div>
+            <h3>AugusThirteen &amp; Hive Journey</h3>
+            <p class="project-sub">Independent game studio · First game</p>
+            <p>AugusThirteen is my independent game studio, and its website is now live. The first game, Hive Journey, is a calm honeycomb puzzle where a robot bee wakes sleeping hives and brings colour back to the fields. You can play the demo in your browser; the Android release comes first, with iPhone to follow.</p>
+            <div class="chips">
+              <span class="chip">Game design</span>
+              <span class="chip amber">Puzzle</span>
+              <span class="chip">Browser demo</span>
+              <span class="chip amber">Android &amp; iOS</span>
+            </div>
+            <div class="project-status mono">
+              <span class="pill">SITE &amp; DEMO LIVE</span>
+              <a href="https://augusthirteen.com/hive-journey/play/" target="_blank" rel="noopener">Play the demo →</a>
+              <a href="https://augusthirteen.com" target="_blank" rel="noopener">augusthirteen.com →</a>
+            </div>
+          </div>
+          <img class="project-shot" src="hive-journey/preview.jpg" width="1024" height="500" loading="lazy" alt="Hive Journey artwork: a crowned robot bee on a honeycomb cell dripping with honey">
+        </div>
+
+        <div class="project-card reveal">
+          <div>
+            <h3>GhostBuster AI</h3>
+            <p class="project-sub">Agentic AI · Job search</p>
+            <p>A job-search app that spots ghost jobs: listings that are never filled, reposted for months, or only there to collect resumes. It shows the evidence for each one, and gives every other job a clear answer, from apply now to skip. It can also tailor a resume and write a cover letter from your real experience, with nothing invented. The AI runs on a small open model on your own machine.</p>
+            <div class="chips">
+              <span class="chip">LangGraph</span>
+              <span class="chip amber">Pydantic AI</span>
+              <span class="chip">Ollama</span>
+              <span class="chip amber">FastAPI</span>
+              <span class="chip">React</span>
+              <span class="chip amber">Postgres</span>
+            </div>
+            <div class="project-status mono">
+              <span class="pill">IN PROGRESS</span>
+              <!-- EDIT ME: add the live link here once the app is hosted -->
+              <span>Runs locally, not hosted yet</span>
+            </div>
+          </div>
+          <div class="maturity">
+            <div class="stage"><b>1. Score with fixed rules</b><span>Reposts, stale dates, and roles missing from the employer's own careers board.</span></div>
+            <div class="stage"><b>2. Investigate the unclear ones</b><span>An agent checks the live page and the role's history, then a critic reviews its verdict.</span></div>
+            <div class="stage"><b>3. Keep the model in bounds</b><span>The AI can move a score by at most 20 points, and its answers are checked in code.</span></div>
+          </div>
         </div>
         <div class="project-card reveal">
           <div>
-            <h3>Fuel tankering &amp; carbon strategy, decision-support grade</h3>
+            <h3>AeroCarbonIQ</h3>
             <p class="project-sub">RAG · Aviation data · Cloud-native</p>
-            <p>Pulls live aviation, fuel-price, and flight-tracking data into a retrieval-augmented pipeline so tankering and carbon-strategy decisions are grounded in current numbers, not stale spreadsheets. Built with a three-stage maturity model — local, serverless cloud, self-hosted GPU — so it can grow from a laptop prototype to a production deployment without a rewrite.</p>
+            <p>A decision-support system for aviation fuel tankering and carbon strategy. It pulls live aviation, fuel-price, and flight-tracking data into a retrieval-augmented pipeline so tankering and carbon-strategy decisions are grounded in current numbers, not stale spreadsheets. Built with a three-stage maturity model — local, serverless cloud, self-hosted GPU — so it can grow from a laptop prototype to a production deployment without a rewrite.</p>
             <div class="chips">
               <span class="chip">DuckDB</span>
               <span class="chip amber">MariaDB</span>
